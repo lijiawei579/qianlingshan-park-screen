@@ -45,6 +45,9 @@ button:disabled { opacity: .45; cursor: default; }
 .mast-brand { letter-spacing: .12em; }
 .diamond { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--cyan); transform: rotate(45deg); box-shadow: inset 0 0 5px #54dfff88, 0 0 9px #54dfff55; }
 .demo-badge { color: var(--gold); border: 1px solid #eab96155; padding: 4px 7px; font-size: 11px; white-space: nowrap; }
+.version-nav { display: flex; align-items: center; gap: 5px; }
+.version-nav a { padding: 4px 7px; border: 1px solid #285774; border-radius: 2px; background: #102b46; color: #b9e5fa; text-decoration: none; font-size: 11px; white-space: nowrap; }
+.version-nav a:hover, .version-nav a:focus-visible { border-color: var(--cyan); color: #e8fbff; }
 .demo-badge i, .footer i, .light { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 6px; box-shadow: 0 0 8px currentColor; vertical-align: 2px; }
 .mast time { font-size: 16px; letter-spacing: .045em; }
 .icon-btn { display: grid; place-items: center; width: 34px; height: 31px; background: #0a2a46; color: #b4eafe; font-size: 20px; line-height: 1; padding: 0; }

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#041023">
+  <title>黔灵山公园数据大屏 · V0.2</title>
+  <link rel="stylesheet" href="screen.css">
+  <script defer src="data.js"></script>
+  <script defer src="graphics.js"></script>
+  <script defer src="booking.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main id="screen" class="screen">
+    <header class="mast">
+      <div class="mast-brand"><span class="diamond"></span><span>黔灵山公园管委会</span></div>
+      <h1>黔灵山公园数据大屏</h1>
+      <div class="mast-right">
+        <nav class="version-nav" aria-label="大屏版本">
+          <span class="demo-badge" aria-current="page"><i></i>完整版 V0.2</span>
+          <a id="other-version" href="../">极简版 ↗</a>
+        </nav>
+        <time id="wall-clock"></time>
+        <button class="icon-btn" id="fullscreen" aria-label="全屏展示" title="全屏展示">⛶</button>
+      </div>
+    </header>
+    <div class="toolbar">
+      <div id="period-tools" class="period-tools"></div>
+      <nav class="modes" aria-label="大屏场景">
+        <button data-action="mode" data-value="watch" aria-pressed="true">日常值守</button>
+        <button data-action="mode" data-value="stats" aria-pressed="false">客流统计</button>
+        <button data-action="mode" data-value="report" aria-pressed="false">节假日汇报</button>
+      </nav>
+      <div class="utility">
+        <button data-action="detail" data-value="ticket">票务分析</button>
+        <button data-action="detail" data-value="info">景区信息</button>
+      </div>
+    </div>
+    <div id="holiday-tools" class="holiday-tools" hidden></div>
+    <div id="dashboard" class="dashboard"></div>
+    <footer class="footer">
+      <span><i></i>业务数据、监控状态与分区热度为演示样例</span>
+      <button data-action="detail" data-value="status" id="status-control">数据状态</button>
+    </footer>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-box">
+      <header class="dialog-header">
+        <h2 id="dialog-title"></h2>
+        <form method="dialog"><button class="icon-btn" aria-label="关闭弹窗">×</button></form>
+      </header>
+      <div id="dialog-content"></div>
+    </div>
+  </dialog>
+</body>
+</html>

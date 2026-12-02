@@ -7,6 +7,9 @@ const dialog = document.querySelector("#dialog");
 const dialogTitle = document.querySelector("#dialog-title");
 const dialogContent = document.querySelector("#dialog-content");
 const fullscreen = document.querySelector("#fullscreen");
+if (location.hostname === "127.0.0.1" && location.port === "8768") {
+  document.querySelector("#other-version").href = "http://127.0.0.1:8767/";
+}
 const beijingClock = new Intl.DateTimeFormat("sv-SE",{
   timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit",
   hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
