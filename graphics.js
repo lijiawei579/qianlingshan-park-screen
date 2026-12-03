@@ -73,12 +73,15 @@ function drawCharts(root = document) {
       ctx.setLineDash([]);
     }
 
+    const bars = series.filter((item) => item.type === "bar");
     series.forEach((item) => {
       const color = palette[item.color] ?? palette.cyan;
       if (item.type === "bar") {
-        const barWidth = Math.min(options.big ? 64 : 25,slot*.55);
+        const groupWidth = Math.min(options.big ? 64 : 25,slot * (bars.length > 1 ? .8 : .55));
+        const barWidth = groupWidth / bars.length;
+        const barOffset = barWidth * (bars.indexOf(item) - (bars.length - 1) / 2);
         item.values.forEach((value,index) => {
-          const x = plotX(index);
+          const x = plotX(index) + barOffset;
           if (value == null) {
             if (options.missing?.includes(index)) {
               ctx.fillStyle = palette.gold; ctx.textAlign = "center"; ctx.fillText("缺数",x,key-11);
@@ -90,11 +93,12 @@ function drawCharts(root = document) {
           const barColor = active ? palette.gold : color;
           const gradient = ctx.createLinearGradient(0,top,0,key);
           gradient.addColorStop(0,barColor);
-          gradient.addColorStop(1,active ? "#ae713c" : "#154979");
+          gradient.addColorStop(1,active ? "#ae713c" : bars.length > 1 ? color + "3d" : "#154979");
           ctx.fillStyle = gradient;
-          ctx.fillRect(x-barWidth/2,y,barWidth,Math.max(0,key-y));
+          const width = bars.length > 1 ? Math.max(1,barWidth-1) : barWidth;
+          ctx.fillRect(x-width/2,y,width,Math.max(0,key-y));
           ctx.fillStyle = barColor;
-          if (value) ctx.fillRect(x-barWidth/2,y,barWidth,2);
+          if (value) ctx.fillRect(x-width/2,y,width,2);
           if ((options.values && slot > 47) || (index === options.highlight && options.showHighlight)) {
             ctx.fillStyle = active ? palette.gold : "#cce6f5";
             ctx.textAlign = "center";

@@ -9,27 +9,22 @@ const demoSampleDate = "2026-12-02";
 const annualTicketSnapshot = {year:"2026", entries:3935976, reservations:6286039};
 const siteCapacity = 120000;
 const watch = {
-  time: "11:00", forecastTime: "10:50", heatTime: "10:55",
+  time: "11:00", forecastTime: "06:50", heatTime: "10:55",
   estimatedVisits: 38337,
   hours: Array.from({length: 14}, (_, index) => String(index + 7).padStart(2, "0") + ":00"),
   observed: [780, 1520, 2460, 3710, 4320, null, null, null, null, null, null, null, null, null],
-  forecast: [null, null, null, null, 4320, 5420, 6380, 6740, 6320, 5830, 4920, 3310, 2130, 1460],
+  forecast: [950, 1700, 2560, 3540, 4600, 5420, 6380, 6740, 6320, 5830, 4920, 3310, 2130, 1460],
   entries:5580,
   reservations:8420,
   hourlyEntries: [480, 940, 1690, 2470, null, null, null, null, null, null, null, null, null, null]
 };
 const dailySample = {count:watch.entries,reservations:watch.reservations,asOf:watch.time,hourly:watch.hourlyEntries};
 const zones = [
-  {id:"south", name:"南大门", x:53, y:81, heat:"偏高", tone:"high", camera:"南大门出口2", state:"sample", px:56, py:87,
-    detail:"出入口与主游线交汇", action:"调看出口画面，核实排队范围和通行方向。"},
-  {id:"north", name:"北门", x:53.8, y:15, heat:"中等", tone:"mid", camera:"北门广场（演示）", state:"offline", px:57, py:22,
-    detail:"北侧出入口", action:"点位离线，联系北门现场值班人员核实。"},
-  {id:"lake", name:"黔灵湖", x:35, y:45, heat:"较低", tone:"low", camera:null, state:"none",
-    detail:"湖区步道", action:"暂无视频覆盖，联系湖区巡查人员核实。"},
-  {id:"temple", name:"弘福寺", x:50, y:47, heat:"中等", tone:"mid", camera:null, state:"none",
-    detail:"核心游览区域", action:"暂无视频覆盖，联系现场巡查人员核实。"},
-  {id:"zoo", name:"动物园", x:67, y:55, heat:"中等", tone:"mid", camera:null, state:"none",
-    detail:"园内游览区域", action:"暂无视频覆盖，联系现场巡查人员核实。"}
+  {id:"south", name:"南大门", x:53, y:81, heat:"偏高", tone:"high", detail:"出入口与主游线交汇"},
+  {id:"north", name:"北门", x:53.8, y:15, heat:"中等", tone:"mid", detail:"北侧出入口"},
+  {id:"lake", name:"黔灵湖", x:35, y:45, heat:"较低", tone:"low", detail:"湖区步道"},
+  {id:"temple", name:"弘福寺", x:50, y:47, heat:"中等", tone:"mid", detail:"核心游览区域"},
+  {id:"zoo", name:"动物园", x:67, y:55, heat:"中等", tone:"mid", detail:"园内游览区域"}
 ];
 
 const holidayNames = {
@@ -195,5 +190,5 @@ function ticketProfileFor(report) {
 }
 const disposition = {
   normal:"样例可用", delayed:"LBS观测延迟", missing:"LBS观测缺失", forecast:"客流预测缺失", zero:"闸机有效零值",
-  heat:"热力图层缺失", restricted:"视频无访问权限"
+  heat:"热力图层缺失"
 };

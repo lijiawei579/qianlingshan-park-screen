@@ -4,12 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#041023">
-  <title>黔灵山公园数据大屏 · 极简版 V0.1</title>
+  <title>黔灵山公园数据大屏 · 极简版 V0.2</title>
   <link rel="stylesheet" href="screen.css">
   <link rel="stylesheet" href="lite.css">
+  <link rel="stylesheet" href="upgrade.css">
   <script defer src="data.js"></script>
   <script defer src="graphics.js"></script>
   <script defer src="booking.js"></script>
+  <script defer src="assets/china-provinces.js"></script>
+  <script defer src="upgrade.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -19,7 +22,7 @@
       <h1>黔灵山公园数据大屏</h1>
       <div class="mast-right">
         <nav class="version-nav" aria-label="大屏版本">
-          <span class="demo-badge" aria-current="page"><i></i>极简版 V0.1</span>
+          <span class="demo-badge" aria-current="page"><i></i>极简版 V0.2</span>
           <a id="other-version" href="full/">完整版 ↗</a>
         </nav>
         <time id="wall-clock"></time>
@@ -32,7 +35,7 @@
       <div id="lite-filters" class="utility"></div>
     </div>
     <div id="dashboard" class="dashboard"></div>
-    <footer class="footer"><span><i></i>演示数据 · 示意地图 · 监控脱敏样帧</span><span>统计时间采用北京时间</span></footer>
+    <footer class="footer"><span><i></i>演示数据 · 示意地图</span><span>统计时间采用北京时间</span></footer>
   </main>
   <dialog id="dialog" aria-labelledby="dialog-title">
     <div class="dialog-box">

@@ -4,11 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#041023">
-  <title>黔灵山公园数据大屏 · V0.2</title>
+  <title>黔灵山公园数据大屏 · 完整版 V0.3</title>
   <link rel="stylesheet" href="screen.css">
+  <link rel="stylesheet" href="upgrade.css">
   <script defer src="data.js"></script>
   <script defer src="graphics.js"></script>
   <script defer src="booking.js"></script>
+  <script defer src="assets/china-provinces.js"></script>
+  <script defer src="upgrade.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -18,7 +21,7 @@
       <h1>黔灵山公园数据大屏</h1>
       <div class="mast-right">
         <nav class="version-nav" aria-label="大屏版本">
-          <span class="demo-badge" aria-current="page"><i></i>完整版 V0.2</span>
+          <span class="demo-badge" aria-current="page"><i></i>完整版 V0.3</span>
           <a id="other-version" href="../">极简版 ↗</a>
         </nav>
         <time id="wall-clock"></time>
@@ -40,7 +43,7 @@
     <div id="holiday-tools" class="holiday-tools" hidden></div>
     <div id="dashboard" class="dashboard"></div>
     <footer class="footer">
-      <span><i></i>业务数据、监控状态与分区热度为演示样例</span>
+      <span><i></i>业务数据与分区热度为演示样例</span>
       <button data-action="detail" data-value="status" id="status-control">数据状态</button>
     </footer>
   </main>

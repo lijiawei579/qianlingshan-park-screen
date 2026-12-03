@@ -185,13 +185,6 @@ button:disabled { opacity: .45; cursor: default; }
 .forecast-extra { display: grid; min-height: 0; grid-template-rows: 1fr auto; gap: 5px; }
 .forecast-extra .chart-holder { min-height: 28px; }
 .forecast-extra .status-row { min-height: 29px; border-top: 1px solid #24516d64; }
-.camera-panel .panel-body { display: grid; grid-template-rows: minmax(0,1fr) auto; gap: 8px; padding-top: 9px; }
-.camera-visual { position: relative; min-height: 0; overflow: hidden; border: 1px solid #2d5971; background: radial-gradient(ellipse at center,#16405a,#08192d 76%); display: grid; place-items: center; color: #b2d0e2; text-align: center; font-size: 13px; }
-.camera-visual img { display: block; position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: center; }
-.camera-overlay { position: absolute; left: 8px; top: 7px; color: #d9ecf9; border: 1px solid #7fadc870; background: #051323d9; padding: 4px 6px; font-size: 11px; }
-.camera-open { position: absolute; bottom: 7px; right: 8px; }
-.camera-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; white-space: nowrap; }
-.camera-meta span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .empty-state { flex: 1; display: grid; place-items: center; text-align: center; color: #a6c3d8; font-size: 14px; line-height: 1.65; padding: 12px; }
 .rank-list { display: grid; align-content: start; flex: 1; gap: 10px; }
 .rank-row { display: grid; align-items: center; grid-template-columns: minmax(58px,auto) minmax(10px,1fr) 48px; gap: 9px; font-size: 13px; color: #c6ddef; }
@@ -241,11 +234,6 @@ dialog.wide { width: min(1120px,94vw); }
 .dialog-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
 .dialog-box .panel { min-height: 110px; }
 .dialog-box .chart-holder { min-height: 145px; }
-.dialog-box .camera-visual { min-height: 240px; height: min(49vh,470px); }
-.dialog-box .camera-visual img { object-fit: contain; }
-dialog.frame-expanded { width: 96vw; max-height: 95dvh; }
-dialog.frame-expanded .camera-visual { height: 70dvh; }
-.camera-visual:fullscreen { background: #020b18; }
 .dialog-select, .date-form input { background: #0c2842; border: 1px solid #376984; padding: 7px 9px; }
 .info-photo { width: 100%; max-height: 340px; object-fit: cover; border: 1px solid #35698a; }
 .info-list { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; }
@@ -287,7 +275,7 @@ dialog.frame-expanded .camera-visual { height: 70dvh; }
   .dashboard .lower { grid-template-columns: minmax(0,1fr); }
   .dashboard .panel:not(.map-panel,.report-main) { min-height: 173px; }
   .dashboard .chart-body { min-height: 153px; }
-  .dashboard .camera-panel { min-height: 235px !important; }
+  .dashboard .distribution-panel { min-height: 225px; }
   .panel-head { margin-inline: 9px; gap: 4px; }
   .panel-head h2 { font-size: 14px; }
   .map-tools { gap: 3px; }

@@ -11,7 +11,7 @@ function bookingPanel(selected) {
   const chart = chartMarkup(hour ? bookingHours : bookingLeadLabels,[
     {name:"预约票",values:hour ? bookingHourValues : bookingLeadValues,type:"bar",color:hour ? "blue" : "cyan"}
   ],{label:hour ? "预约票时间段统计" : "预约提前天数",unit:"人次",left:40,labelWidth:hour ? 48 : 37});
-  return panel("预约分析","原屏全年样例",tabs + chart +
+  return panel("预约分析","票务 · 原屏全年",tabs + chart +
     '<div class="chart-caption"><span>' + (hour ? "按预约操作时间" : "距预约入园日期") + '</span><span>单位 人次</span></div>',
     "booking-panel","chart-body");
 }

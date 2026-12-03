@@ -2,7 +2,7 @@
 .lite-toolbar .modes { gap: 7px; }
 .lite-toolbar .modes button { min-width: 81px; }
 .lite-toolbar .utility select { min-height: 29px; }
-.lite-screen .left { grid-template-rows: 119px 142px minmax(0,1fr); }
+.lite-screen .left { grid-template-rows: auto minmax(0,1fr); }
 .lite-screen .left-lower { display: grid; min-height: 0; grid-template-rows: minmax(0,1.3fr) minmax(0,1fr); gap: 13px; }
 .lite-screen .right { grid-template-rows: .98fr 1.04fr 1.16fr; }
 .lite-screen .rank-switch { margin-bottom: 8px; }
@@ -14,6 +14,7 @@
 .forecast-tabs { display: flex; gap: 4px; }
 .forecast-tabs .small-btn { min-height: 25px; padding: 2px 7px; font-size: 12px; }
 .lite-forecast .chart-body { display: flex; gap: 5px; }
+.lite-screen .left .metric-grid { min-height: 119px; }
 .forecast-legend i { width: 13px; height: 0; border-top: 2px solid var(--cyan); vertical-align: 3px; }
 .forecast-legend span + span i { border-top: 2px dashed var(--gold); }
 .lite-profile-tabs { display: flex; gap: 4px; }

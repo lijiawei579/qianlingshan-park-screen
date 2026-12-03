@@ -1,0 +1,75 @@
+.source-control select { appearance: auto; padding: 1px 3px; min-width: 47px; height: 23px; font-size: 11px; color: #bfe9f7; background: #102a40; border: 1px solid #356581; border-radius: 2px; }
+.dashboard[data-mode="watch"] .left { grid-template-rows: 173px minmax(0,1fr); }
+.metric-grid.has-observation { grid-template-rows: minmax(88px,1fr) 25px 48px; }
+.observation-strip { grid-column: 1/-1; padding: 3px 9px; border: 1px solid #28516a; background: #0c243a; color: #b2cce0; font-size: 12px; }
+.observation-strip > div { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; }
+.observation-strip strong { color: var(--cyan); font-size: 20px; line-height: 1.2; }
+.observation-strip small { color: var(--muted); font-size: 11px; }
+.observation-strip strong small { margin-left: 4px; }
+.prediction-foot { color: #a8c5d9; font-size: 11px; line-height: 1.35; }
+.comparison-legend i { --key: var(--blue); }
+.comparison-legend span + span i { --key: var(--mint); }
+.prediction-legend i { width: 16px; height: 0; vertical-align: middle; border-top: 2px dashed var(--blue); }
+.prediction-legend span + span i { border-top: 2px solid var(--mint); }
+.prediction-times { gap: 5px; }
+.forecast-header, .forecast-tabs, .center-tabs, .flight-filters { display: flex; align-items: center; gap: 4px; }
+.forecast-header .small-btn { min-height: 23px; padding-inline: 5px; font-size: 11px; }
+.peak-panel .forecast-main { margin-bottom: 6px; }
+.watch-lower { grid-template-columns: minmax(0,1fr); }
+.map-layers { position: absolute; right: 13px; bottom: 12px; z-index: 3; display: flex; gap: 4px; }
+.map-stage .map-zoom { bottom: 48px; }
+.video-stage { position: relative; flex: 1; min-height: 0; margin: 7px 8px 0; border: 1px solid #285c72; background: #051321; }
+.video-stage img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.video-intro { flex: none; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 12px; align-items: start; padding: 9px 12px 10px; margin: 0 8px 7px; border: 1px solid #285c72; border-top: 0; background: #0b243a; }
+.video-intro h3 { font-size: 13px; line-height: 1.75; color: #c4f3ff; white-space: nowrap; }
+.video-intro p { font-size: 13px; line-height: 1.75; color: #b4cde0; }
+.distribution-panel .panel-body { display: flex; flex-direction: column; gap: 4px; }
+.distribution-panel .section-note { margin-top: 0; padding-top: 3px; font-size: 10px; }
+.distribution { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 16px; align-items: center; }
+.distribution-pie { width: min(100%,136px); aspect-ratio: 1; justify-self: center; border-radius: 50%; background: conic-gradient(var(--segments)); box-shadow: 0 0 14px #3d90ce26; }
+.distribution-legend { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.distribution-legend li, .distribution-legend li > span { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+.distribution-legend i { width: 8px; height: 8px; border-radius: 1px; background: var(--key); }
+.distribution-legend b { color: #d7eefb; }
+.cumulative-panel .chart-caption { flex-wrap: wrap; gap: 4px 12px; }
+.cumulative-panel .chart-legend { gap: 12px; flex-wrap: wrap; }
+.arrival-panel .panel-body, .stay-panel .panel-body { display: flex; flex-direction: column; gap: 7px; }
+.arrival-panel .rank-switch { margin-bottom: 0; }
+.arrival-panel .rank-list { gap: 6px; }
+.arrival-panel .section-note, .stay-panel .section-note { padding-top: 1px; font-size: 10px; }
+.report-right { grid-template-rows: minmax(0,.9fr) minmax(0,1.1fr); }
+.origin-split { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 12px; color: #b8d5ea; }
+.origin-split b { color: #d8f7ff; }
+.origin-share { grid-column: 1/-1; height: 4px; background: var(--blue); }
+.origin-share i { display: block; height: 100%; width: var(--share); background: var(--mint); }
+.flight-stage { min-height: 0; flex: 1; position: relative; margin: 7px 8px 0; overflow: hidden; border: 1px solid #285c72; background: #0a2134; }
+.flight-stage canvas { width: 100%; height: 100%; display: block; }
+.flight-stage .flight-motion { position: absolute; inset: 0; pointer-events: none; }
+.flight-stage .flight-motion[hidden] { display: none; }
+.flight-sidebar { position: absolute; top: 12px; right: 12px; width: max(155px,25%); background: #06192eea; border: 1px solid #34738b; padding: 9px; }
+.flight-filters { justify-content: flex-end; flex-wrap: wrap; }
+.flight-filters .small-btn { min-height: 24px; padding: 2px 5px; font-size: 11px; }
+.flight-rank { display: grid; gap: 4px; margin-top: 7px; font-size: 12px; }
+.flight-rank div { display: flex; justify-content: space-between; gap: 4px; }
+.flight-rank div > span { display: flex; align-items: center; gap: 5px; }
+.flight-rank i { display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--rank-color); color: var(--rank-color); font: 11px Bahnschrift,sans-serif; }
+.flight-rank small { color: var(--muted); font-size: 10px; }
+.flight-rank strong { color: #a1e7fa; }
+.flight-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.flight-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; background: var(--rank-color); }
+.flight-footer-tools { display: flex; align-items: center; gap: 7px; }
+.flight-footer-tools .small-btn { min-height: 20px; padding: 0 4px; font-size: 10px; }
+@media (max-width:720px) and (orientation:portrait) {
+  .center-video .video-intro { grid-template-columns: minmax(0,1fr); gap: 3px; }
+  .center-video .video-stage { min-height: 145px; }
+  .dashboard .center-video, .dashboard .flight-panel { grid-row: 2; min-height: 350px !important; }
+  .dashboard .metric-grid.has-observation { min-height: 173px; }
+  .flight-sidebar { width: max(126px,35%); right: 4px; top: 5px; padding: 4px; }
+  .flight-rank { gap: 3px; font-size: 10px; }
+  .flight-rank small { font-size: 9px; }
+  .flight-panel .map-footer { flex-wrap: wrap; gap: 3px 8px; }
+  .forecast-header { flex-wrap: wrap; justify-content: end; }
+  .panel-head:has(.center-tools) { display: grid; align-content: center; height: auto; min-height: 60px; padding-block: 6px; }
+  .panel-head .center-tabs { flex-wrap: wrap; }
+  .panel-head .center-tabs .small-btn { font-size: 11px; min-height: 23px; padding: 1px 6px; }
+}

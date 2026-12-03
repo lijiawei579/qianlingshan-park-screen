@@ -6,8 +6,8 @@ const dialog = document.querySelector("#dialog");
 const dialogTitle = document.querySelector("#dialog-title");
 const dialogContent = document.querySelector("#dialog-content");
 const fullscreen = document.querySelector("#fullscreen");
-if (location.hostname === "127.0.0.1" && location.port === "8767") {
-  document.querySelector("#other-version").href = "http://127.0.0.1:8768/";
+if (location.hostname === "127.0.0.1" && location.port === "8770") {
+  document.querySelector("#other-version").href = "http://127.0.0.1:8769/";
 }
 const beijingClock = new Intl.DateTimeFormat("sv-SE",{
   timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit",
@@ -15,9 +15,11 @@ const beijingClock = new Intl.DateTimeFormat("sv-SE",{
 });
 const currentYear = beijingClock.format(new Date()).slice(0,4);
 const state = {
-  mode:"watch", region:"south", heat:true, cameras:true, zoom:1, scenario:"normal",
+  sources:{...initialSources}, center:"heat", reportCenter:"trend", flightScope:"all", forecastView:"values",
+  flightMotion:!matchMedia("(prefers-reduced-motion: reduce)").matches,
+  mode:"watch", region:"south", heat:true, zoom:1, scenario:"normal",
   calendarDate:beijingClock.format(new Date()).slice(0,10), year:currentYear,
-  preset:null, start:null, end:null, day:null, origin:"inside",profileSource:"lbs",booking:"hours",
+  preset:null, start:null, end:null, day:null, origin:"inside",booking:"hours",
   stats:{grain:"day",date:beijingClock.format(new Date()).slice(0,10),quick:"today",day:null}
 };
 const attr = (value) => String(value).replace(/[&<>"']/g, (character) => ({
@@ -44,7 +46,6 @@ const empty = (message) => '<div class="empty-state">' + message + '</div>';
 const dateRange = (start,end) => start === end ? start : start + " 至 " + end;
 const dateShortRange = ([start,end]) => shortDate(start) + " 至 " + shortDate(end);
 const currentZone = () => zones.find((zone) => zone.id === state.region);
-const cameraAvailable = (zone) => zone.state === "sample" && state.scenario !== "restricted";
 
 function updateClock() {
   const now = new Date();
@@ -70,32 +71,23 @@ function rank(items, unit, color = "cyan", ceiling = Math.max(1,...items.map(([,
     Math.min(value/ceiling*100,100) + '%"></span></i><b class="num">' + number(value) + unit + '</b></div>').join("") + "</div>";
 }
 
-function cameraVisual(zone, inline = false) {
-  if (state.scenario === "restricted" && zone.camera) return '<div class="camera-visual">当前演示角色无监控访问权限</div>';
-  if (!zone.camera) return '<div class="camera-visual">该区域暂无监控覆盖</div>';
-  if (zone.state === "offline") return '<div class="camera-visual">点位离线<br>建议联系现场值班人员</div>';
-  return '<div class="camera-visual"><img src="assets/camera-south.jpg" alt="南大门出口2监控样帧"><span class="camera-overlay">脱敏样帧</span>' +
-    (inline ? button("查看大图 ↗","camera",zone.id,"camera-open small-btn") : "") + "</div>";
-}
-
-function mapPanel(zone) {
+function mapPanel(zone,grain) {
   const heatEnabled = state.heat && state.scenario !== "heat";
-  const mapTools = '<div class="map-tools">' + button("客流热力","layer","heat","small-btn",state.heat) +
-    button("监控点位","layer","cameras","small-btn",state.cameras) + button("重置","zoom","reset") + "</div>";
+  const mapTools = centerTools("heat",grain);
   const pins = zones.map((item) =>
     '<button class="map-pin" style="--left:' + item.x + '%;--top:' + item.y + '%" data-action="region" data-value="' + item.id +
-    '" aria-pressed="' + (item.id === zone.id) + '"><i aria-hidden="true">◆</i><span>' + item.name + '</span></button>' +
-    (state.cameras && item.camera ?
-      '<button class="map-pin camera-pin ' + item.state + '" style="--left:' + item.px + '%;--top:' + item.py +
-      '%" data-action="camera" data-value="' + item.id + '" aria-label="查看' + item.camera + '"><i aria-hidden="true">▣</i></button>' : "")
+    '" aria-pressed="' + (item.id === zone.id) + '"><i aria-hidden="true">◆</i><span>' + item.name + '</span></button>'
   ).join("");
   const focus = '<div class="map-float map-focus"><span class="subtle">当前选中区域</span><strong>' + zone.name + '</strong><p class="subtle">' +
-    zone.detail + (heatEnabled ? ' · 热度' + zone.heat : "") + '</p>' + button(zone.camera ? "查看监控点位 ↗" : "查看区域详情 ↗",zone.camera ? "camera" : "detail",zone.camera ? zone.id : "region") + '</div>';
+    zone.detail + (heatEnabled ? ' · 热度' + zone.heat : "") + '</p>' + button("查看区域详情 ↗","detail","region") + '</div>';
   return '<section class="panel map-panel"><div class="panel-head"><h2>景区客流热力图</h2>' + mapTools +
     '</div><div class="map-stage"><div class="map-content" style="--zoom:' + state.zoom + ';--origin-x:' + zone.x + '%;--origin-y:' + zone.y +
     '%"><canvas id="map-canvas" aria-label="黔灵山公园示意底图"></canvas><canvas id="heat-canvas" aria-hidden="true"' +
     (heatEnabled ? "" : " hidden") + '></canvas>' + pins +
-    '</div>' + focus + '<div class="map-compass" aria-hidden="true">N<i></i></div><div class="map-float map-zoom">' +
+    '</div>' + focus + '<div class="map-layers">' +
+    button("热力图层","layer","heat","small-btn",state.heat) +
+    button("重置","zoom","reset") +
+    '</div><div class="map-compass" aria-hidden="true">N<i></i></div><div class="map-float map-zoom">' +
     '<button aria-label="放大地图" data-action="zoom" data-value="in">+</button><button aria-label="缩小地图" data-action="zoom" data-value="out">−</button></div></div>' +
     '<div class="map-footer"><span>示意底图 · 分区位置供演示</span>' +
     (heatEnabled ? '<span class="heat-legend">相对热度　低<i></i>高</span>' : '<span>' + (state.scenario === "heat" ? "热力暂不可用" : "热力图层已关闭") + '</span>') +
@@ -116,49 +108,36 @@ function watchPage() {
   const observation = observed.filter((value) => value != null).at(-1);
   const forecast = predictionMissing ? watch.forecast.map(() => null) : watch.forecast;
   const hourlyEntries = zero ? watch.hourlyEntries.map((value) => value == null ? null : 0) : watch.hourlyEntries;
-  const peak = predictionMissing ? null : Math.max(...watch.forecast.filter((value,index) => index > observationIndex && value != null));
-  const peakTime = peak == null ? "暂无预测" : watch.hours[watch.forecast.indexOf(peak)] + " 预计";
   const heatAvailable = state.scenario !== "heat";
-  const cameraState = state.scenario === "restricted" && zone.camera ? badge("无访问权限","warn") :
-    zone.state === "sample" ? badge("样帧可查看") : zone.state === "offline" ? badge("离线示例","warn") : badge("暂无覆盖","off");
 
   const regionList = '<div class="region-rows">' + zones.map((item) =>
     '<button class="region-row" data-action="region" data-value="' + item.id + '" aria-pressed="' + (item.id === zone.id) +
     '"><span class="region-icon" aria-hidden="true">◇</span><span><b>' + item.name + '</b><small>' +
-    (item.camera ? "1 个监控点位" : "暂无视频覆盖") + '</small></span><em class="' + item.tone + '">' +
+    item.detail + '</small></span><em class="' + item.tone + '">' +
     (heatAvailable ? item.heat : "热度暂无") + '</em></button>').join("") + '</div><div class="region-panel-footer">' +
-    button("监控列表","detail","camera-list") + button("查看分区","detail","region") + "</div>";
-  const first = '<div class="metric-grid">' +
-    metric("累计入园数",zero ? 0 : watch.entries,"人次","票务演示 · " + watch.time,"cyan","ticket") +
-    metric("预约入园数",watch.reservations,"人次","票务演示 · " + watch.time,"mint","ticket") + capacityStrip() + "</div>";
-  const overview = panel("值守概况", '<span class="num">' + watch.time + '</span>',rows([
-    ["当前估算在园",observation == null ? badge("百度LBS · 暂无数据","warn") :
-      '<span class="observation-value num">' + number(observation) + '</span> 人 <small class="subtle">· ' +
-      (observationDelayed ? observedTime + " 延迟" : "百度LBS " + observedTime) + "</small>"],
-    ["热力图层",heatAvailable ? badge("样例可用") : badge("暂无数据","warn")],
-    ["监控样例",state.scenario === "restricted" ? badge("无访问权限","warn") : "1 路样帧 · 1 路离线"]
-  ]),"overview");
-  const lower = '<div class="lower">' +
-    panel("在园趋势与预测","百度LBS · 人",
-      legend([["cyan","观测估算"],["gold","后续预测"]]) +
-      chartMarkup(watch.hours,[{name:"估算",values:observed,fill:true},{name:"预测",values:forecast,color:"gold",dashed:true}],
-        {max:8000,divider:observationIndex,unit:"人",label:"LBS分时在园估算与预测曲线"}) +
-      '<div class="chart-caption"><span>' + (observationMissing ? "观测暂无" : "观测截至 " + observedTime + (observationDelayed ? " · 延迟" : "")) +
-      '</span><span>' + (predictionMissing ? "预测暂无" : "预测发布 " + watch.forecastTime) + '</span></div>',"", "chart-body") +
+    button("查看分区","detail","region") + "</div>";
+  const first = '<div class="metric-grid has-observation">' +
+    entryMetric(zero ? 0 : watch.entries,"票务闸机 · " + watch.time,"ticket") +
+    reservationMetric(watch.reservations,"票务系统 · " + watch.time,"ticket") + capacityStrip() +
+    observationStrip(observation,observationMissing ? "" : observedTime + (observationDelayed ? " 延迟" : "")) + "</div>";
+  const lower = '<div class="lower watch-lower">' +
     panel("分时入园","票务闸机 · 人次",
       legend([["mint","入园人次"]]) +
       chartMarkup(watch.hours,[{name:"入园",values:hourlyEntries,color:"mint",type:"bar"}],
         {max:3000,unit:"人次",label:"今日分时入园演示"}) +
       '<div class="chart-caption"><span>今日截至 ' + watch.time + '</span><span>' + (zero ? "有效零值" : "分时演示") + '</span></div>',"", "chart-body") + "</div>";
-  const forecastPanel = panel("后续预测高峰","百度LBS",
-    '<div class="forecast-main"><strong>' + number(peak) + (peak == null ? "" : '<small>人</small>') + '</strong><span>' + peakTime + '</span></div>' +
-    '<div class="forecast-extra">' + chartMarkup(watch.hours.slice(observationIndex),[{name:"预测",values:forecast.slice(observationIndex),color:"gold",fill:true}],{spark:true,max:8000,unit:"人",label:"后续在园人数预测"}) +
-    rows([["预计全天累计到访",predictionMissing ? "暂无数据" : '<span class="num">' + number(watch.estimatedVisits) + '</span> 人次']]) + '</div>',
-    "forecast");
-  const cameraPanel = panel("重点区域监控",button("点位列表","detail","camera-list"),
-    cameraVisual(zone,true) + '<div class="camera-meta"><span>' + (zone.camera ?? zone.name) + '</span>' + cameraState + '</div>',"camera-panel");
-  return '<div class="left">' + first + overview + panel("重点区域", "百度LBS相对热度",regionList,"region-list") +
-    '</div><div class="center">' + mapPanel(zone) + lower + '</div><div class="right">' + forecastPanel + cameraPanel + bookingPanel(state.booking) + "</div>";
+  const date = state.calendarDate;
+  const main = state.center === "video" ? videoPanel() : state.center === "trend" ?
+    cumulativeTrend(reportFor(date,date,date),date,date,{zero}) : mapPanel(zone);
+  return '<div class="left">' + first + panel("重点区域", "百度LBS相对热度",regionList,"region-list") +
+    '</div><div class="center">' + main + lower + '</div><div class="right">' +
+    forecastPanel(observed,forecast,observationMissing ? "" : observedTime) + distributionPanel() + bookingPanel(state.booking) + "</div>";
+}
+
+function reportCutoff() {
+  if (state.mode === "report" && state.preset in holidayNames) return addDay(state.calendarDate,-1);
+  const annual = state.mode === "stats" && state.stats.grain === "year" && state.stats.date.startsWith(annualTicketSnapshot.year);
+  return annual && state.calendarDate >= ticketSnapshotDate ? ticketSnapshotDate : state.calendarDate;
 }
 
 function currentPeriod() {
@@ -166,42 +145,22 @@ function currentPeriod() {
   return {start:state.start,end:state.end};
 }
 
-function selectedProfile(report, start, end) {
-  if (state.profileSource === "ticket") return {name:"票务", basis:"票务游客画像示例", data:ticketProfileFor(report), reference:false};
-  const matching = !report.upcoming.length && [profile,referenceProfile].find((sample) =>
-    start === sample.period[0] && end === sample.period[1]);
-  const data = matching || (referenceProfile.period[1] <= state.calendarDate ? referenceProfile : null);
-  return {name:"百度 LBS", basis:"统计区域内可识别的到访样本", data, reference:!matching && Boolean(data)};
-}
-
-function profilePanels(selection) {
-  const {name,data,reference} = selection;
+function profilePanels(report,start,end) {
+  const ageSelection = selectedProfile(report,start,end,"age");
+  const {name,data,reference} = ageSelection;
   const meta = reference ? name + " · 近期参考" : name;
   const dates = data ? dateRange(...data.period) : "";
-  const sample = data?.size ? "样本 " + number(data.size) : "样本量未提供";
-  const gotNoData = empty("该来源暂无所选时段画像");
-  const switcher = '<section class="profile-switcher" aria-label="游客画像来源"><h2>游客画像</h2><div role="group" aria-label="画像来源">' +
-    button("票务","profile-source","ticket","small-btn",state.profileSource === "ticket") +
-    button("百度 LBS","profile-source","lbs","small-btn",state.profileSource === "lbs") + "</div></section>";
-  const origin = panel("主要客源地",meta,data ?
-    '<div class="rank-switch">' + button("省内城市","origin","inside","small-btn",state.origin === "inside") +
-    button("省外省份","origin","outside","small-btn",state.origin === "outside") + '</div>' +
-    rank(data[state.origin],"%","cyan") + '<p class="section-note"><span class="num">' + dates + '</span><br>' +
-    (state.origin === "inside" ? "占省内已识别客源" : "占省外已识别客源") + ' · ' + sample + '</p><div class="region-panel-footer">' +
-    button(state.profileSource === "lbs" ? "画像与兴趣偏好" : "查看票务画像","detail","profile") + "</div>" : gotNoData,"rank-panel");
-  const age = panel("游客年龄结构",meta,data ?
+  const age = panel("游客年龄结构",sourceControl("age","游客年龄结构",ageSelection),data ?
     chartMarkup(data.age.map(([label]) => label),[{name:"占比",values:data.age.map(([,value]) => value),type:"bar",color:"cyan"}],
       {max:40,percent:true,values:true,label:name + "游客年龄结构"}) +
-    '<div class="chart-caption"><span class="num">' + dates + '</span><span>' + data.sex + '</span></div>' : gotNoData,"","chart-body");
-  const ring = data ? '<div class="ring-wrap"><div class="ring" style="--split:' + data.local +
-    '%"><span><b class="num">' + data.local + '%</b>省内游客</span></div>' +
-    '<div class="ring-list"><div><span><i style="--key:#52dcef"></i>省内</span><b class="num">' + data.local + '%</b></div>' +
-    '<div><span><i style="--key:#559dff"></i>省外</span><b class="num">' + (100-data.local).toFixed(1) + '%</b></div></div></div>' : gotNoData;
-  const stay = name === "票务" ? empty("票务暂无停留时长指标") : data ?
-    rank(data.stay,"%","mint") + '<p class="section-note">' + dates + "</p>" : gotNoData;
-  const right = '<div class="right with-profiles">' + switcher + panel("省内外游客构成",meta,ring) +
-    panel("游客停留时长",meta,stay,"rank-panel") + bookingPanel(state.booking) + "</div>";
-  return {origin,age,right};
+    '<div class="chart-caption"><span>' + meta + ' · ' + dates + '</span><span>' + data.sex + '</span></div>' :
+      empty("该来源暂无所选时段画像"),"","chart-body");
+  const origins = selectedProfile(report,start,end,"origins");
+  const right = '<div class="right report-right">' + stayPanel(selectedProfile(report,start,end,"stay")) +
+    bookingPanel(state.booking) + '</div>';
+  const detail = '<div class="region-panel-footer">' +
+    button(origins.source === "lbs" ? "画像与兴趣偏好" : "查看票务画像","detail","profile") + '</div>';
+  return {origin:arrivalPanel(origins,detail),age,right};
 }
 
 function reportPage() {
@@ -211,72 +170,57 @@ function reportPage() {
     (holidayCalendar[state.year] ? '的法定节假日尚未开始' : '的法定节假日日程待更新') +
     '</h3><p>可切换年份查看已开始的假期。</p></div></div></section>';
   const annualSnapshot = stats && state.stats.grain === "year" && start.startsWith(annualTicketSnapshot.year) && state.calendarDate >= ticketSnapshotDate;
-  const report = reportFor(start,end,annualSnapshot ? ticketSnapshotDate : state.calendarDate);
-  const selection = profilePanels(selectedProfile(report,start,end));
+  const report = reportFor(start,end,reportCutoff());
+  const selection = profilePanels(report,start,end);
   const previousDay = stats ? state.stats.day : state.day;
   const selectedDay = previousDay && report.dates.includes(previousDay) && previousDay <= report.cutoff ?
     previousDay : (report.available.at(-1) ?? start);
-  const dayRecord = records[selectedDay];
+  const dayRecord = selectedDay <= report.cutoff ? records[selectedDay] : null;
   const values = hourlyCounts(dayRecord,selectedDay);
   const dailyRecord = start === end ? records[start] : null;
   const enoughReservations = report.reservationDays.length > 0 && report.reservationDays.length === report.dates.length - report.upcoming.length;
   const coverage = annualSnapshot ? badge("全年截图") : !report.available.length ? badge("暂无数据","off") :
     report.upcoming.length || report.asOf ? badge("统计进行中","warn") : badge("演示样例");
-  const cutoff = report.latestDate ? "截至 " + report.latestDate + " " + (report.asOf ?? "24:00") : "暂无有效记录";
   const lead = '<div class="metric-grid">' +
-    metric("累计入园数",annualSnapshot ? annualTicketSnapshot.entries : report.available.length ? report.total : null,
-      "人次",annualSnapshot ? "票务闸机 · 原屏全年" : dailyRecord?.source ? "票务闸机 · 原屏截图" :
-        dailyRecord?.asOf ? "票务演示 · " + dailyRecord.asOf : "票务闸机 · 区间演示","cyan","report-ticket") +
-    metric("预约入园数",annualSnapshot ? annualTicketSnapshot.reservations : enoughReservations ? report.reservations : null,
-      "人次",annualSnapshot ? "票务系统 · 原屏全年" : enoughReservations ? "票务系统 · 演示" : "暂无预约数据",
-      "mint","report-ticket") + capacityStrip() + "</div>";
+    entryMetric(annualSnapshot ? annualTicketSnapshot.entries : report.available.length ? report.total : null,
+      annualSnapshot ? "票务闸机 · 原屏全年" : dailyRecord?.source ? "票务闸机 · 原屏截图" :
+        dailyRecord?.asOf ? "票务闸机 · " + dailyRecord.asOf : "票务闸机 · 区间演示","report-ticket") +
+    reservationMetric(annualSnapshot ? annualTicketSnapshot.reservations : enoughReservations ? report.reservations : null,
+      annualSnapshot ? "票务系统 · 原屏全年" : enoughReservations ? "票务系统 · 演示" : "票务系统 · 暂无数据","report-ticket") + capacityStrip() + "</div>";
   const summary = panel(stats ? "统计摘要" : "汇报摘要",coverage,rows([
     ["入园数据截至",report.latestDate ? report.latestDate + (report.asOf ? " " + report.asOf : "") : "暂无数据"],
     ["入园趋势",report.available.length ? report.available.length + " 日记录" : "暂无数据"],
     ["预约入园数据",annualSnapshot ? "原屏全年截图" : enoughReservations ? "演示样例" : "暂无预约数据"]
   ]) + button("查看日期明细","detail","report-ticket"),"report-summary");
-  const oneDay = start === end;
-  const grouped = stats && ["quarter","year"].includes(state.stats.grain);
+  const grain = stats ? state.stats.grain : null;
+  const grouped = ["quarter","year"].includes(grain);
   const months = grouped ? monthlyTotals(report) : [];
   const selectDay = '<select id="day-select" class="report-daily-select" aria-label="分时入园日期">' + report.dates.map((date) =>
     '<option value="' + date + '"' + (date === selectedDay ? " selected" : "") +
     (date > report.cutoff ? " disabled" : "") + ">" + shortDate(date) +
     (date > report.cutoff ? " · 超出统计期" : "") + "</option>").join("") + "</select>";
-  const combined = !stats && state.year === "2025" && ["moon","autumn"].includes(state.preset);
-  const reportStrip = '<div class="report-strip"><span class="legend-box">' + dateRange(start,end) + '</span>' +
-    (combined ? '<span>国庆、中秋连休</span>' : "") + '<span class="strip-end">' + cutoff + '</span></div>';
-  const trendTitle = oneDay ? "单日入园趋势" : grouped ? "月度入园趋势" :
-    stats ? "逐日入园趋势" : "假期逐日入园趋势";
   const hourly = (color) => chartMarkup(watch.hours,[{name:"入园",values,type:"bar",color}],
     {unit:"人次",label:"单日分时入园演示"});
-  const openMonth = (month) => setStats("month",month + "-01");
-  const dailyChart = () => chartMarkup(report.dates.map(shortDate),[
-    {name:"入园",values:report.dates.map((date) => date <= state.calendarDate ? records[date]?.count ?? null : null),type:"bar",color:"blue"}
-  ],{big:true,selected:report.dates.indexOf(selectedDay),
-     values:true,
-     unit:"人次",label:trendTitle,onClick(index) {
-       const date = report.dates[index];
-       if (date > state.calendarDate) return;
-       if (stats) state.stats.day = date;
-       else state.day = date;
-       update();
-     }});
-  const showMonthly = () => chartMarkup(months.map(({month}) => Number(month.slice(5)) + "月"),[
-    {name:"入园",values:months.map(({value}) => value),type:"bar",color:"blue"}
-  ],{big:true, values:true, unit:"人次",label:trendTitle,onClick(index) {
-    const {month} = months[index];
-    if (month + "-01" <= state.calendarDate) { openMonth(month); update(); }
-  }});
-  const chart = !report.available.length ? empty("所选日期无样例数据") :
-    oneDay ? hourly("blue") : grouped ? showMonthly() : dailyChart();
+  const onClick = start === end ? undefined : (index) => {
+    if (grouped) {
+      const date = months[index].month + "-01";
+      if (date > state.calendarDate) return;
+      setStats("month",date);
+    } else {
+      const date = report.dates[index];
+      if (date > report.cutoff) return;
+      if (stats) state.stats.day = date;
+      else state.day = date;
+    }
+    update();
+  };
   const drill = grouped ? '<select id="stats-drill-month" class="report-daily-select" aria-label="下钻月份"><option value="">下钻月份</option>' +
     months.filter(({month}) => month + "-01" <= state.calendarDate).map(({month}) =>
       '<option value="' + month + '">' + Number(month.slice(5)) + ' 月</option>').join("") + "</select>" : "";
-  const caption = oneDay ? "按小时统计" : grouped ? "按月统计 · 可下钻查看日趋势" :
-    "点击柱形或使用分时日期选择器";
-  const main = panel(trendTitle,"票务闸机 · 趋势演示",
-    reportStrip + legend(grouped || oneDay ? [["blue","入园人次"]] : [["blue","入园人次"],["gold","所选日期"]]) + chart +
-    '<div class="chart-caption"><span>' + caption + '</span>' + drill + "</div>","report-main","chart-body");
+  const view = state.reportCenter;
+  const main = view === "video" ? videoPanel(grain) : view === "heat" ? mapPanel(currentZone(),grain) :
+    view === "flight" && flightTitles[grain] ? flightPanel(report,start,end,grain) :
+      cumulativeTrend(report,start,end,{grain,grouped,onClick,drill});
   const lower = '<div class="lower">' + panel("单日分时入园",selectDay,
     (dayRecord ? hourly("mint") : empty("此日暂无分时入园数据")) +
     '<div class="chart-caption"><span>票务闸机 · 人次</span><span>分时演示</span></div>',"","chart-body") + selection.age + "</div>";
@@ -318,7 +262,8 @@ function renderPeriodTools() {
   holidayTools.hidden = state.mode === "watch";
   if (state.mode === "watch") {
     periodTools.innerHTML = '<span class="scene-label">今日值守</span><time datetime="' + state.calendarDate + '">' + state.calendarDate +
-      '</time>' + button("昨日","stats-quick","yesterday") + '<span>北京时间</span>';
+      '</time>' + button("今日","mode","watch","small-btn",true) +
+      button("昨日","stats-quick","yesterday") + button("全年","watch-annual","year");
     return;
   }
   if (state.mode === "stats") {
@@ -350,6 +295,8 @@ function drawVisible() {
   if (dialog.open) drawCharts(dialogContent);
   const map = document.querySelector("#map-canvas");
   const heat = document.querySelector("#heat-canvas");
+  const flight = document.querySelector("#flight-canvas");
+  if (flight) drawFlight(flight);
   if (map) drawMap(map);
   if (heat && !heat.hidden) drawHeat(heat);
 }
@@ -366,7 +313,9 @@ function update() {
   const status = document.querySelector("#status-control");
   status.classList.toggle("warning",state.scenario !== "normal");
   status.textContent = state.scenario === "normal" ? "数据状态 · 样例可用" : "数据状态 · " + disposition[state.scenario];
-  if (localFocus && oldFocus.dataset.action) {
+  if (localFocus && oldFocus.dataset.source) {
+    dashboard.querySelector('[data-source="' + oldFocus.dataset.source + '"]')?.focus({preventScroll:true});
+  } else if (localFocus && oldFocus.dataset.action) {
     const restore = screen.querySelector('[data-action="' + oldFocus.dataset.action + '"][data-value="' + oldFocus.dataset.value + '"].' + oldFocus.classList[0]);
     restore?.focus({preventScroll:true});
   } else if (localFocus && oldFocus.id) {
@@ -376,6 +325,7 @@ function update() {
 }
 
 function setDates(preset,start,end) {
+  if (state.reportCenter === "flight") state.reportCenter = "trend";
   state.preset = preset;
   state.start = start;
   state.end = end;
@@ -383,6 +333,7 @@ function setDates(preset,start,end) {
 }
 function setStats(grain,date,quick = null) {
   if (!date || date > state.calendarDate) return;
+  if (!flightTitles[grain] && state.reportCenter === "flight") state.reportCenter = "trend";
   state.stats = {grain,date,quick,day:null};
 }
 function setYear(year) {
@@ -407,16 +358,6 @@ function openDialog(title,html,wide = false) {
   requestAnimationFrame(() => drawCharts(dialogContent));
 }
 
-function showCamera(id) {
-  const zone = zones.find((item) => item.id === id);
-  if (!zone) return;
-  const restricted = state.scenario === "restricted" && zone.camera;
-  openDialog(zone.camera ?? zone.name, cameraVisual(zone) +
-    '<p>' + (restricted ? "请通过有权限的值班人员调看，或联系现场核实。" :
-      zone.state === "sample" ? "画面为经脱敏处理的监控样帧。联调后此处展示已授权的视频流。" : zone.action) + "</p>" +
-    (cameraAvailable(zone) ? '<div>' + button("放大监控画面","camera-full",zone.id) + "</div>" : ""), true);
-}
-
 function detail(key) {
   const zone = currentZone();
   switch(key) {
@@ -439,39 +380,33 @@ function detail(key) {
       openDialog("数据状态 · 演示切换",
         '<label for="scenario-select">选择演示状态</label><select class="dialog-select" id="scenario-select">' +
         Object.entries(disposition).map(([id,label]) => '<option value="' + id + '"' + (state.scenario === id ? " selected" : "") + ">" + label + "</option>").join("") +
-        '</select><p>选择后返回日常值守。可以检查对应模块的零值、延迟、缺失或权限提示。</p>');
+        '</select><p>选择后返回日常值守。可以检查对应模块的零值、延迟或缺失提示。</p>');
       break;
     case "region":
       openDialog(zone.name + " · 分区详情",table(["观察项","演示状态"],[
-        ["区域",zone.detail],["相对热度",state.scenario === "heat" || !state.heat ? "未展示" : zone.heat],
-        ["监控点位",zone.camera ?? "暂无覆盖"],["核实方式",state.scenario === "restricted" && zone.camera ? "联系有权限的值班人员" : zone.action]
-      ]) + (zone.camera ? '<div>' + button("查看监控","camera",zone.id) + "</div>" : ""));
-      break;
-    case "camera-list":
-      openDialog("监控点位列表",table(["区域","监控点位","状态","操作"],zones.filter((item) => item.camera).map((item) =>
-        [item.name,item.camera,state.scenario === "restricted" ? "无访问权限" : item.state === "sample" ? "脱敏样帧" : "离线示例",button("查看点位","camera",item.id)]
-      )));
+        ["区域",zone.detail],["相对热度",state.scenario === "heat" || !state.heat ? "未展示" : zone.heat]
+      ]));
       break;
     case "report-ticket": {
       const {start,end} = currentPeriod();
-      const report = reportFor(start,end,state.calendarDate);
+      const report = reportFor(start,end,reportCutoff());
       openDialog("入园日期明细","<p>" + dateRange(start,end) + " · 票务闸机趋势演示</p>" +
         table(["日期","入园人次","数据状态"],report.dates.map((date) => {
-          const future = date > state.calendarDate;
+          const future = date > report.cutoff;
           const record = future ? null : records[date];
-          return [date,number(record?.count),future ? "未到" : record ? record.source ?? "演示" : "—"];
+          return [date,number(record?.count),future ? "未纳入统计" : record ? record.source ?? "演示" : "—"];
         })));
       break;
     }
     case "profile": {
       const {start,end} = currentPeriod();
-      const {name,basis,data:active,reference} = selectedProfile(reportFor(start,end,state.calendarDate),start,end);
+      const {name,basis,data:active,reference,source} = selectedProfile(reportFor(start,end,reportCutoff()),start,end,"origins");
       if (!active) break;
       const description = '<p>' + name + ' · ' + basis + '。画像周期 ' + dateRange(...active.period) + (reference ? ' · 近期参考' : '') + '</p>';
       const cities = '<div class="dialog-grid">' +
         panel("省内客源城市","占省内已识别客源",rank(active.inside,"%","cyan")) +
         panel("省外来源省份","占省外已识别客源",rank(active.outside,"%","blue")) + "</div>";
-      if (state.profileSource === "ticket") {
+      if (source === "ticket") {
         openDialog("票务游客画像",description + cities +
           '<p>有效画像样本 ' + number(active.size) + ' · ' + active.sex + '。票务暂无停留时长和兴趣偏好指标。</p>',true);
         break;
@@ -509,6 +444,12 @@ document.addEventListener("submit",(event) => {
   update();
 });
 document.addEventListener("change",(event) => {
+  const key = event.target.dataset.source;
+  if (key in state.sources) {
+    state.sources[key] = event.target.value;
+    update();
+    return;
+  }
   const {id,value} = event.target;
   if (id === "report-year") {
     setYear(value);
@@ -542,6 +483,10 @@ document.addEventListener("click",(event) => {
   const {action,value} = node.dataset;
   switch(action) {
     case "mode": state.mode = value; break;
+    case "watch-annual":
+      state.mode = "stats";
+      setStats("year",state.calendarDate);
+      break;
     case "stats-grain":
       if (value !== state.stats.grain) setStats(value,state.stats.date);
       break;
@@ -562,19 +507,16 @@ document.addEventListener("click",(event) => {
     }
     case "region": state.region = value; break;
     case "origin": state.origin = value; break;
-    case "profile-source": state.profileSource = value; break;
+    case "center":
+      if (state.mode === "watch") state.center = value;
+      else state.reportCenter = value;
+      break;
+    case "forecast-view": state.forecastView = value; break;
+    case "flight-scope": state.flightScope = value; break;
+    case "flight-motion": state.flightMotion = !state.flightMotion; break;
     case "booking": state.booking = value; break;
-    case "layer": state[value] = !state[value]; break;
+    case "layer": state.heat = !state.heat; break;
     case "zoom": state.zoom = value === "reset" ? 1 : Math.max(1,Math.min(1.8,Math.round((state.zoom + (value === "in" ? .2 : -.2)) * 10)/10)); break;
-    case "camera": showCamera(value); return;
-    case "camera-full": {
-      const visual = dialogContent.querySelector(".camera-visual");
-      if (visual?.requestFullscreen) visual.requestFullscreen().catch(() => {
-        dialog.classList.add("frame-expanded");
-      });
-      else dialog.classList.add("frame-expanded");
-      return;
-    }
     case "detail": detail(value); return;
     default: return;
   }
@@ -583,7 +525,6 @@ document.addEventListener("click",(event) => {
 dialog.addEventListener("click",(event) => {
   if (event.target === dialog) dialog.close();
 });
-dialog.addEventListener("close",() => { dialog.classList.remove("frame-expanded"); });
 fullscreen.addEventListener("click",async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
