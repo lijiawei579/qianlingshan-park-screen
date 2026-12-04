@@ -224,13 +224,13 @@ button:disabled { opacity: .45; cursor: default; }
 .footer button { padding: 4px 7px; background: transparent; color: #a9d2e8; font-size: 11px; border-color: transparent; }
 .footer button:hover { border-color: #4da2bf; }
 .footer button.warning { color: var(--gold); }
-dialog { width: min(750px,94vw); max-height: 87dvh; padding: 0; background: #081d34; color: #dcefff; border: 1px solid #4bd5ee; box-shadow: 0 12px 100px #000a, inset 0 0 30px #245c782a; }
+dialog { width: min(750px,94vw); max-height: 87dvh; overflow: hidden; padding: 0; background: #081d34; color: #dcefff; border: 1px solid #4bd5ee; box-shadow: 0 12px 100px #000a, inset 0 0 30px #245c782a; }
 dialog::backdrop { background: #020a16c9; backdrop-filter: blur(3px); }
 dialog.wide { width: min(1120px,94vw); }
-.dialog-box { padding: 19px 22px 22px; }
-.dialog-header { margin-bottom: 17px; padding-bottom: 12px; border-bottom: 1px solid #2a607f; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.dialog-box { display: flex; flex-direction: column; max-height: calc(87dvh - 2px); }
+.dialog-header { flex: none; padding: 15px 22px 12px; border-bottom: 1px solid #2a607f; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .dialog-header h2 { color: #d5f7ff; font-size: 22px; }
-#dialog-content { display: grid; gap: 14px; color: #bfd8eb; line-height: 1.55; font-size: 14px; }
+#dialog-content { display: grid; align-content: start; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 15px 22px 22px; gap: 14px; color: #bfd8eb; line-height: 1.55; font-size: 14px; }
 .dialog-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
 .dialog-box .panel { min-height: 110px; }
 .dialog-box .chart-holder { min-height: 145px; }

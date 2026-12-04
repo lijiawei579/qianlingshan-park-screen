@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#041023">
+  <title>黔灵山公园数据大屏 · 极简版 V0.2</title>
+  <link rel="stylesheet" href="screen.css">
+  <link rel="stylesheet" href="lite.css">
+  <link rel="stylesheet" href="upgrade.css">
+  <script defer src="data.js"></script>
+  <script defer src="graphics.js"></script>
+  <script defer src="booking.js"></script>
+  <script defer src="assets/china-provinces.js"></script>
+  <script defer src="upgrade.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main id="screen" class="screen lite-screen">
+    <header class="mast">
+      <div class="mast-brand"><span class="diamond"></span><span>黔灵山公园管委会</span></div>
+      <h1>黔灵山公园数据大屏</h1>
+      <div class="mast-right">
+        <nav class="version-nav" aria-label="大屏版本">
+          <span class="demo-badge" aria-current="page"><i></i>极简版 V0.2</span>
+          <a id="other-version" href="../">完整版 ↗</a>
+        </nav>
+        <time id="wall-clock"></time>
+        <button class="icon-btn" id="fullscreen" aria-label="全屏展示" title="全屏展示">⛶</button>
+      </div>
+    </header>
+    <div class="toolbar lite-toolbar">
+      <div id="lite-period" class="period-tools"></div>
+      <nav id="lite-periods" class="modes" aria-label="统计周期"></nav>
+      <div id="lite-filters" class="utility"></div>
+    </div>
+    <div id="dashboard" class="dashboard"></div>
+    <footer class="footer"><span><i></i>演示数据 · 示意地图</span><span>统计时间采用北京时间</span></footer>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-box">
+      <header class="dialog-header"><h2 id="dialog-title"></h2><form method="dialog"><button class="icon-btn" aria-label="关闭弹窗">×</button></form></header>
+      <div id="dialog-content"></div>
+    </div>
+  </dialog>
+</body>
+</html>

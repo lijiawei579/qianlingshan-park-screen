@@ -49,33 +49,39 @@ function predictionContent(observed,forecast,observedTime) {
     (hasForecast ? watch.forecastTime : "—") + '</span></div><div class="prediction-foot">' + lbsNote + '</div>';
 }
 
-function forecastPanel(observed,forecast,observedTime) {
-  const showTrend = state.forecastView === "trend";
-  const meta = '<div class="forecast-header"><span>百度 LBS</span><div class="forecast-tabs" role="group" aria-label="客流预测视图">' +
-    button("数值","forecast-view","values","small-btn",!showTrend) +
-    button("趋势","forecast-view","trend","small-btn",showTrend) + '</div></div>';
-  if (showTrend) return panel("后续预测高峰",meta,predictionContent(observed,forecast,observedTime),"peak-panel","chart-body");
+function forecastSummary(forecast) {
   const firstFuture = watch.hours.indexOf(watch.time) + 1;
   const future = forecast.slice(firstFuture).filter((value) => value != null);
   const peak = future.length ? Math.max(...future) : null;
   const peakTime = watch.hours[forecast.indexOf(peak,firstFuture)];
-  return panel("后续预测高峰",meta,
-    '<div class="forecast-main"><strong>' + number(peak) + (peak == null ? '' : '<small>人</small>') +
-    '</strong><span>' + (peakTime ? peakTime + ' 预计' : '暂无预测') + '</span></div>' +
-    rows([["预计全天累计到访",peak == null ? "暂无数据" : number(watch.estimatedVisits) + " 人次"]]) +
-    '<div class="prediction-foot">' + lbsNote + (peak == null ? '' : ' · 发布 ' + watch.forecastTime) + '</div>',"peak-panel");
+  return '<div class="forecast-summary"><div class="forecast-main"><strong>' + number(peak) +
+    (peak == null ? '' : '<small>人</small>') + '</strong><span>' +
+    (peakTime ? '预计 ' + peakTime + ' 达到在园峰值' : '暂无峰值预测') + '</span></div>' +
+    rows([["预计全天累计到访",peak == null ? "暂无数据" : number(watch.estimatedVisits) + " 人次"]]) + '</div>';
 }
 
-function arrivalPanel(selection,detail = "") {
+function forecastPanel(observed,forecast,observedTime) {
+  const trend = state.forecastView === "trend";
+  const meta = '<div class="forecast-header"><span>百度 LBS</span><div class="forecast-tabs" role="group" aria-label="客流预测视图">' +
+    button("数值","forecast-view","values","small-btn",!trend) +
+    button("趋势","forecast-view","trend","small-btn",trend) + '</div></div>';
+  const note = lbsNote + (forecast.some((value) => value != null) ? " · 发布 " + watch.forecastTime : "");
+  const content = trend ? predictionContent(observed,forecast,observedTime) :
+    forecastSummary(forecast) + '<div class="prediction-foot">' + note + '</div>';
+  return panel("后续预测高峰",meta,content,"peak-panel",trend ? "chart-body" : "forecast-values");
+}
+
+function arrivalPanel(selection,detail = "",showDistribution = true) {
   const {name,data,reference} = selection;
   const label = name + (reference ? " · 近期参考" : "");
   const tabs = '<div class="rank-switch">' +
     button("省内城市","origin","inside","small-btn",state.origin === "inside") +
     button("省外省份","origin","outside","small-btn",state.origin === "outside") + '</div>';
-  const split = data ? '<div class="origin-split" aria-label="省内外游客分布"><span>省内 <b>' +
+  const split = data && showDistribution ? '<div class="origin-split" aria-label="省内外游客分布"><span>省内 <b>' +
     data.local + '%</b></span><span>省外 <b>' + (100-data.local).toFixed(1) + '%</b></span>' +
     '<div class="origin-share"><i style="--share:' + data.local + '%"></i></div></div>' : "";
-  return panel("客源地与分布",sourceControl("origins","客源地与分布",selection),
+  const title = showDistribution ? "客源地与分布" : "客源地";
+  return panel(title,sourceControl("origins",title,selection),
     data ? split + tabs + rank(data[state.origin],"%","cyan") + '<p class="section-note num">' +
       label + ' · ' + dateRange(...data.period) + '</p>' + detail : empty("暂无客源数据"),"rank-panel arrival-panel");
 }
@@ -120,8 +126,11 @@ function distributionPanel() {
 const flightTitles = {month:"月度客源飞线",quarter:"季度客源飞线",year:"全年客源飞线"};
 
 function centerTools(view,grain) {
-  const tabs = {heat:"客流热力",trend:"累计客流趋势",video:"景区视频"};
-  if (flightTitles[grain]) tabs.flight = "客源飞线";
+  const live = state.mode === "watch";
+  const analytics = state.mode === "stats";
+  const tabs = live ? {heat:"客流热力",flight:"今日客源飞线"} :
+    analytics ? {trend:"累计客流趋势"} : {heat:"客流热力",video:"景区视频",trend:"累计客流趋势"};
+  if (analytics && flightTitles[grain]) tabs.flight = "客源飞线";
   return '<div class="map-tools center-tools"><div role="group" class="center-tabs" aria-label="中央视图">' +
     Object.entries(tabs).map(([id,label]) => button(label,"center",id,"small-btn",view === id)).join("") + '</div></div>';
 }
@@ -148,7 +157,7 @@ function dailyLbsSample(date,cutoff) {
     (day.getUTCMonth()*1843 + day.getUTCDate()*2311) % 13600;
 }
 
-function cumulativeTrend(report,start,end,{grain,grouped,onClick,drill = "",zero = false} = {}) {
+function cumulativeTrend(report,start,end,{grain,grouped,onClick,drill = "",zero = false,embedded = false} = {}) {
   const oneDay = start === end;
   const ticketTotal = (date) => date <= report.cutoff ? records[date]?.count ?? null : null;
   let labels = report.dates.map(shortDate);
@@ -184,10 +193,10 @@ function cumulativeTrend(report,start,end,{grain,grouped,onClick,drill = "",zero
     empty("暂无所选周期的客流趋势");
   const legend = '<div class="chart-legend comparison-legend"><span><i></i>票务闸机 · 累计入园</span>' +
     '<span><i></i>百度 LBS · 累计到访估算</span></div>';
-  return panel("累计客流趋势",centerTools("trend",grain),legend + chart +
+  return panel("累计客流趋势",embedded ? "" : centerTools("trend",grain),legend + chart +
     '<div class="chart-caption"><span>' + dateRange(start,end) + ' · ' +
     (oneDay ? "按小时" : grouped ? "按月" : "按日") + '累计 · 人次 · 演示数据</span>' + drill + '</div>',
-    "report-main cumulative-panel","chart-body");
+    embedded ? "cumulative-panel watch-trend" : "report-main cumulative-panel","chart-body");
 }
 
 const annualFlightOrigins = [
@@ -205,10 +214,28 @@ const annualFlightOrigins = [
 const flightColors = ["#ffd060","#78d8ff","#f39ac3"];
 const flightColor = (rank) => flightColors[rank-1] ?? "#5c9cae";
 
+const todayOriginCoordinates = {
+  "贵阳市":[106.63,26.65],"毕节市":[105.29,27.30],"遵义市":[106.93,27.73],
+  "安顺市":[105.95,26.25],"黔南州":[107.52,26.26],"重庆市":[106.55,29.56],
+  "四川省":[104.07,30.67],"湖南省":[112.98,28.20],"广东省":[113.27,23.13],"云南省":[102.71,25.04]
+};
+
+function todayFlightOrigins(report) {
+  if (state.scenario === "zero") return [];
+  const profile = ticketProfileFor(report);
+  if (!profile) return [];
+  return [[profile.inside,profile.local,true],[profile.outside,100-profile.local,false]]
+    .flatMap(([origins,groupShare,local]) => origins.map(([name,share]) => {
+      const [lon,lat] = todayOriginCoordinates[name];
+      return {name,lon,lat,count:Math.round(profile.size * groupShare * share / 10000),local,hub:name === "贵阳市"};
+    }));
+}
+
 function flightPanel(report,start,end,grain) {
+  const today = grain === "day";
   const exactAnnual = grain === "year" && start.startsWith(annualTicketSnapshot.year) && report.cutoff >= ticketSnapshotDate;
   const periodNumber = Number(start.slice(5,7));
-  const items = exactAnnual ? [...annualFlightOrigins] : report.total ? annualFlightOrigins.map((item,index) => ({
+  const items = today ? todayFlightOrigins(report) : exactAnnual ? [...annualFlightOrigins] : report.total ? annualFlightOrigins.map((item,index) => ({
     ...item,count:Math.round(report.total * item.count / annualTicketSnapshot.entries * (.72 + ((periodNumber+index*7)%9)*.065))
   })) : [];
   const scope = state.flightScope;
@@ -225,13 +252,14 @@ function flightPanel(report,start,end,grain) {
     '</span><strong class="num">' + number(count) + '</strong></div>').join("") : '<span>暂无该周期客源</span>';
   const legend = '<span class="flight-legend">' + flightColors.map((color,index) =>
     '<span><i style="--rank-color:' + color + '"></i>第 ' + (index+1) + ' 名</span>').join("") + '</span>';
-  return '<section class="panel flight-panel"><div class="panel-head"><h2>' + flightTitles[grain] + '</h2>' +
+  const period = dateRange(start,end) + (today && report.asOf ? ' ' + report.asOf : '');
+  const source = today ? '票务画像 · 演示样本人次' : exactAnnual ? '票务客源 · 原屏约数及补充样例' : '票务客源 · 演示人次';
+  return '<section class="panel flight-panel"><div class="panel-head"><h2>' + (today ? '今日客源飞线' : flightTitles[grain]) + '</h2>' +
     centerTools("flight",grain) + '</div><div class="flight-stage"><canvas id="flight-canvas" role="img" ' +
     'data-routes="' + attr(JSON.stringify(visible)) + '" aria-label="全国票务客源前十流向黔灵山公园示意图"></canvas>' +
     '<canvas class="flight-motion" aria-hidden="true"' + (state.flightMotion ? '' : ' hidden') + '></canvas>' +
     '<div class="flight-sidebar">' + filters + '<div class="flight-rank">' + ranking +
-    '</div></div></div><div class="map-footer"><span>' + dateRange(start,end) + ' · 票务客源 · ' +
-    (exactAnnual ? '原屏约数及补充样例' : '演示人次') + '</span>' + legend +
+    '</div></div></div><div class="map-footer"><span>' + period + ' · ' + source + '</span>' + legend +
     '<span class="flight-footer-tools">全国底图 DataV' +
     (visible.length ? button(state.flightMotion ? "暂停动画" : "播放动画","flight-motion","toggle") : '') +
     '</span></div></section>';
