@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#041023">
-  <title>黔灵山公园数据大屏 · 完整版 V0.3</title>
+  <title>黔灵山公园数据大屏 · 完整版 V0.4</title>
   <link rel="stylesheet" href="screen.css">
   <link rel="stylesheet" href="upgrade.css">
   <script defer src="data.js"></script>
   <script defer src="graphics.js"></script>
   <script defer src="booking.js"></script>
   <script defer src="assets/china-provinces.js"></script>
+  <script defer src="assets/guizhou-prefectures.js"></script>
   <script defer src="upgrade.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -21,7 +22,7 @@
       <h1>黔灵山公园数据大屏</h1>
       <div class="mast-right">
         <nav class="version-nav" aria-label="大屏版本">
-          <span class="demo-badge" aria-current="page"><i></i>完整版 V0.3</span>
+          <span class="demo-badge" aria-current="page"><i></i>完整版 V0.4</span>
           <a id="other-version" href="lite/">极简版 ↗</a>
         </nav>
         <time id="wall-clock"></time>
@@ -33,11 +34,11 @@
       <nav class="modes" aria-label="大屏场景">
         <button data-action="mode" data-value="watch" aria-pressed="true">今日实况</button>
         <button data-action="mode" data-value="stats" aria-pressed="false">统计分析</button>
-        <button data-action="mode" data-value="report" aria-pressed="false">节假日汇报</button>
+        <button data-action="mode" data-value="report" aria-pressed="false" hidden>节假日汇报</button>
       </nav>
       <div class="utility">
-        <button data-action="detail" data-value="ticket">票务分析</button>
-        <button data-action="detail" data-value="info">景区信息</button>
+        <button type="button" data-action="detail" data-value="profile-daily" aria-haspopup="dialog">完整游客画像</button>
+        <button type="button" data-action="detail" data-value="profile-interests" aria-haspopup="dialog">阅读兴趣偏好</button>
       </div>
     </div>
     <div id="holiday-tools" class="holiday-tools" hidden></div>

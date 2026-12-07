@@ -92,7 +92,23 @@ for (const {date,weight} of distributionDays) {
 records[demoSampleDate] = dailySample;
 
 function activateDailySample(date) {
-  if (date >= demoSampleDate) records[date] ??= dailySample;
+  for (let day = demoSampleDate; day < date; day = addDay(day)) {
+    if (!records[day] || records[day] === dailySample) {
+      const value = 6800 + (Number(day.slice(8))*791 % 4200);
+      records[day] = {count:value,reservations:Math.round(value*1.45)};
+    }
+  }
+  if (date >= demoSampleDate) records[date] = dailySample;
+}
+
+const annualReservationDays = Object.keys(records).filter(date => date >= "2026-01-01" && date <= ticketSnapshotDate).sort();
+let reservationWeight = 0;
+let allocatedReservations = 0;
+for (const date of annualReservationDays) {
+  reservationWeight += records[date].count;
+  const next = Math.round(annualTicketSnapshot.reservations * reservationWeight / annualTicketSnapshot.entries);
+  records[date].reservations = next - allocatedReservations;
+  allocatedReservations = next;
 }
 
 const statsGrains = {day:"日", month:"月", quarter:"季", year:"年"};
@@ -110,13 +126,14 @@ function statsRange(grain, date) {
   };
   return {start:year + "-01-01",end:year + "-12-31",label:year + " 全年"};
 }
-function monthlyTotals(report) {
+function monthlyTotals(dates,values) {
   const months = new Map();
-  for (const date of report.dates) {
+  dates.forEach((date,index) => {
     const month = date.slice(0,7);
     if (!months.has(month)) months.set(month,null);
-    if (date <= report.cutoff && records[date]) months.set(month,(months.get(month) ?? 0) + records[date].count);
-  }
+    const value = values[index];
+    if (value != null) months.set(month,(months.get(month) ?? 0) + value);
+  });
   return [...months].map(([month,value]) => ({month,value}));
 }
 const weights = [4, 12, 27, 43, 52, 48, 42, 47, 39, 27, 16, 8, 4, 1];
@@ -160,17 +177,124 @@ const referenceProfile = {
   stay:[["1小时以内",30.4],["1–2小时",32.7],["2–3小时",20.3],["3–4小时",10.2],["4小时以上",6.4]],
   sex:"女性 53.2% · 男性 46.8%"
 };
+
+const dailyProfileDimensions = [
+  {key:"age",title:"年龄结构",group:"人口结构",labels:referenceProfile.age.map(([name])=>name),weights:[7,12,36,24,13,8]},
+  {key:"sex",title:"性别结构",group:"人口结构",labels:["女性","男性"],weights:[53,47]},
+  {key:"stay",title:"游客停留时长",group:"游览行为",labels:referenceProfile.stay.map(([name])=>name),weights:[30,33,20,10,7]},
+  {key:"career",title:"职业分布",group:"社会属性",labels:["管理者及企业主","服务人员","文职人员","生产操作人员","个体经营者","专业技术人员"],weights:[2,19,26,2,6,45]},
+  {key:"industry",title:"行业分布",group:"社会属性",labels:["住宿餐饮","医疗卫生","交通运输","教育","社会公共管理","IT及电子","日化百货","其他行业"],weights:[14,12,12,11,9,7,7,28]},
+  {key:"education",title:"教育水平",group:"社会属性",labels:["高中及以下","大专","本科及以上"],weights:[69,24,7]},
+  {key:"life",title:"人生阶段标签",group:"社会属性",labels:["家有小学生","大学生","家有1–3岁小孩","家有初中生","家有高中生","家有3–6岁小孩","孕期","其他阶段"],weights:[70,39,36,27,21,15,12,8],multiple:true},
+  {key:"consumption",title:"消费水平",group:"消费能力",labels:["低","中","高"],weights:[9,54,37]},
+  {key:"income",title:"收入水平",group:"消费能力",labels:["2499及以下","2500–3999","4000–7999","8000–19999","20000及以上"],weights:[44,9,36,7,4]},
+  {key:"car",title:"车辆属性",group:"消费能力",labels:["有车","无车"],weights:[24,76]}
+];
+
+function allocateCounts(total,weights) {
+  const sum = weights.reduce((result,weight)=>result+weight,0);
+  let accumulated = 0;
+  let assigned = 0;
+  return weights.map(weight => {
+    accumulated += weight;
+    const next = Math.round(total*accumulated/sum);
+    const count = next-assigned;
+    assigned = next;
+    return count;
+  });
+}
+
+function dailyLbsProfile(date) {
+  if (date < "2026-01-01") return null;
+  const seed = Number(date.slice(5).replace("-",""));
+  const weekend = [0,6].includes(new Date(date).getUTCDay());
+  const sample = 2800 + (seed*137 % 5700) + (weekend ? 2200 : 0);
+  const dimensions = dailyProfileDimensions.map((dimension,index) => {
+    const weights = dimension.weights.map((weight,position) => weight * (.78 + ((seed*13+index*11+position*7)%45)/100));
+    const valid = Math.round(sample*(.83+((seed+index*7)%17)/100));
+    const counts = dimension.multiple ? weights.map(weight=>Math.round(valid*Math.min(weight,100)/100)) : allocateCounts(valid,weights);
+    return {...dimension,valid,counts};
+  });
+  return {sample,dimensions};
+}
+
+function lbsProfileFor(report) {
+  const dates = report.dates.filter(date => date <= report.cutoff && date >= "2026-01-01");
+  if (!dates.length) return null;
+  const dimensions = dailyProfileDimensions.map(dimension=>({...dimension,valid:0,counts:dimension.labels.map(()=>0)}));
+  let size = 0;
+  for(const date of dates) {
+    const daily = dailyLbsProfile(date);
+    size += daily.sample;
+    daily.dimensions.forEach((dimension,index)=>{
+      dimensions[index].valid += dimension.valid;
+      dimension.counts.forEach((count,position)=>{dimensions[index].counts[position] += count;});
+    });
+  }
+  const percent = (count,valid)=>Number((count*100/valid).toFixed(1));
+  for(const dimension of dimensions) dimension.values = dimension.labels.map((label,index)=>[label,percent(dimension.counts[index],dimension.valid)]);
+  const values = key=>dimensions.find(dimension=>dimension.key===key).values;
+  const sexShares = values("sex");
+  const sex = sexShares.map(([name,value])=>name+" "+value.toFixed(1)+"%").join(" · ");
+  return {period:[dates[0],dates.at(-1)],days:dates.length,size,dimensions,age:values("age"),stay:values("stay"),sexShares,sex};
+}
+
+function weeklyProfiles(calendarDate) {
+  const weeks = [];
+  for(let start = "2026-01-05"; addDay(start,6) < calendarDate; start = addDay(start,7)) {
+    const end = addDay(start,6);
+    if (start === referenceProfile.period[0]) {
+      weeks.push({...referenceProfile,source:"原周度参考"});
+      continue;
+    }
+    const seed = Number(start.slice(5).replace("-",""));
+    const adjust = (items,offset) => {
+      const other = 100-items.reduce((sum,[,share])=>sum+share,0);
+      const weights = items.map(([,value],index)=>value*(.83+((seed+index*11+offset)%30)/100));
+      const counts = allocateCounts(1000,[...weights,other]);
+      return items.map(([name],index)=>[name,counts[index]/10]).sort((first,second)=>second[1]-first[1]);
+    };
+    weeks.push({period:[start,end],local:65+(seed%105)/10,inside:adjust(referenceProfile.inside,0),outside:adjust(referenceProfile.outside,7),source:"周度演示"});
+  }
+  return weeks.reverse();
+}
+
+function ticketDistributionFor(report) {
+  const labels = ["西南","华东","华中","华南","东北","华北","西北"];
+  const totals = labels.map(()=>0);
+  let size = 0;
+  for(const date of report.available) {
+    const total = records[date].count;
+    const seed = Number(date.slice(5).replace("-",""));
+    const base = [61,10,8,7,6,4,3];
+    const weights = base.map((weight,index)=>weight*(.85+((seed+index*7)%30)/100));
+    allocateCounts(total,weights).forEach((count,index)=>{totals[index]+=count;});
+    size += total;
+  }
+  return size ? {period:[report.available[0],report.available.at(-1)],shares:labels.map((label,index)=>[label,Number((totals[index]*100/size).toFixed(1))])} : null;
+}
 function ticketProfileFor(report) {
   if (!report.available.length) return null;
   const age = ["18岁以下","18–24岁","25–34岁","35–44岁","45–54岁","55岁以上"];
+  const inside = [["贵阳市",73.5],["毕节市",8.1],["遵义市",6.5],["安顺市",4.6],["黔南州",3.2]];
+  const outside = [["重庆市",24.3],["四川省",19.4],["湖南省",11.5],["广东省",10.2],["云南省",7.8]];
   const counts = {size:0, local:0, female:0, age:Array(6).fill(0)};
+  const originGroups = [{items:inside,counts:inside.map(()=>0)},{items:outside,counts:outside.map(()=>0)}];
   for (const date of report.available) {
     const weekday = new Date(date).getUTCDay();
     const weekend = weekday === 0 || weekday === 6;
     const size = Math.floor(records[date].count * (weekend ? .77 : .81));
+    const local = Math.round(size * (weekend ? .74 : .79));
+    const seed = Number(date.slice(5).replace("-",""));
     const ageShares = weekend ? [16,14,24,25,13] : [9,15,29,24,14];
     counts.size += size;
-    counts.local += Math.round(size * (weekend ? .74 : .79));
+    counts.local += local;
+    originGroups.forEach(({items,counts:totals},group)=>{
+      const other = 100-items.reduce((sum,[,share])=>sum+share,0);
+      const weights = items.map(([,share],index)=>share*(.78+((seed+group*19+index*13)%45)/100));
+      allocateCounts(group === 0 ? local : size-local,[...weights,other]).slice(0,items.length)
+        .forEach((value,index)=>{totals[index]+=value;});
+    });
     counts.female += Math.round(size * (weekend ? .56 : .52));
     const split = ageShares.map((share) => Math.round(size * share / 100));
     split.push(size - split.reduce((sum,value) => sum + value,0));
@@ -179,12 +303,19 @@ function ticketProfileFor(report) {
   if (!counts.size) return null;
   const percent = (count) => Number((count / counts.size * 100).toFixed(1));
   const female = percent(counts.female);
+  const rankings = originGroups.map(({items,counts:totals},group)=>{
+    const total = group === 0 ? counts.local : counts.size-counts.local;
+    return items.map(([name],index)=>[name,total ? Number((totals[index]*100/total).toFixed(1)) : 0])
+      .sort((first,second)=>second[1]-first[1]);
+  });
   return {
     size:counts.size, local:percent(counts.local),
     period:[report.available[0],report.available.at(-1)],
-    inside:[["贵阳市",73.5],["毕节市",8.1],["遵义市",6.5],["安顺市",4.6],["黔南州",3.2]],
-    outside:[["重庆市",24.3],["四川省",19.4],["湖南省",11.5],["广东省",10.2],["云南省",7.8]],
+    inside:rankings[0],outside:rankings[1],
+    originCounts:originGroups.flatMap(({items,counts:totals},group)=>
+      items.map(([name],index)=>({name,count:totals[index],local:group===0}))),
     age:age.map((label,index) => [label,percent(counts.age[index])]),
+    sexShares:[["女性",female],["男性",Number((100-female).toFixed(1))]],
     sex:"女性 " + female.toFixed(1) + "% · 男性 " + (100-female).toFixed(1) + "%"
   };
 }

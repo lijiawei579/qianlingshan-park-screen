@@ -1,27 +1,42 @@
 const sourceNames = {ticket:"票务",lbs:"百度 LBS"};
-const initialSources = {origins:"lbs",age:"lbs",distribution:"ticket"};
+const initialSources = {origins:"lbs",age:"lbs",sex:"lbs",distribution:"lbs"};
 const lbsNote = "百度 LBS 估算，存在误差";
 
 function sourceControl(key,name,selection) {
   if (selection.available.length < 2) return selection.name;
-  return '<span class="source-control"><select data-source="' + key + '" aria-label="' + name + '数据源">' +
-    selection.available.map((value) => '<option value="' + value + '"' +
-      (selection.source === value ? ' selected' : '') + '>' + sourceNames[value] + '</option>').join("") + '</select></span>';
+  return '<div class="source-tabs" role="group" aria-label="' + name + '数据源">' +
+    selection.available.map(value =>
+      button(sourceNames[value],"source",key + ":" + value,"source-tab",selection.source === value)).join("") + '</div>';
 }
 
 function selectedProfile(report,start,end,key) {
-  const matching = !report.upcoming.length && [profile,referenceProfile].find((sample) =>
-    start === sample.period[0] && end === sample.period[1]);
-  const recent = referenceProfile.period[1] <= state.calendarDate ? referenceProfile : null;
-  const lbs = matching || recent;
+  const weekly = key === "origins";
+  const lbs = weekly ? selectedWeek("origins") : lbsProfileFor(report);
   const ticket = key === "stay" ? null : ticketProfileFor(report);
-  const available = [ticket && "ticket", lbs && "lbs"].filter(Boolean);
-  const source = available.includes(state.sources[key]) ? state.sources[key] : available[0] || "lbs";
+  const available = key === "stay" ? ["lbs"] : ["ticket","lbs"];
+  const selected = activeSources()[key];
+  const source = available.includes(selected) ? selected : available[0];
   return {
     source, name:sourceNames[source], available, data:source === "ticket" ? ticket : lbs,
     basis:source === "ticket" ? "票务游客画像示例" : "统计区域内可识别的到访样本",
-    reference:source === "lbs" && !matching && Boolean(lbs)
+    reference:false
   };
+}
+
+function selectedWeek(key) {
+  const weeks = weeklyProfiles(state.calendarDate);
+  const selection = state.mode === "stats" ? state.weeks[key] : state.week;
+  return weeks.find(week=>week.period[0]===selection) || weeks[0] || null;
+}
+
+function weekControl(key,week) {
+  if (!week) return "";
+  const label = key === "origins" ? "客源地" : "游客分布";
+  return '<label class="week-control" title="仅可选择完整统计周（周一至周日）"><span>统计周</span>' +
+    '<select class="week-select report-daily-select" data-week="' + key + '" aria-label="' + label + '统计周（周一至周日）">' +
+    weeklyProfiles(state.calendarDate).map(item=>'<option value="' + item.period[0] + '"' +
+      (item.period[0]===week.period[0]?' selected':'') + '>' + dateRange(...item.period) + '</option>').join("") +
+    '</select></label>';
 }
 
 function entryMetric(value,note,detailKey) {
@@ -72,8 +87,8 @@ function forecastPanel(observed,forecast,observedTime) {
 }
 
 function arrivalPanel(selection,detail = "",showDistribution = true) {
-  const {name,data,reference} = selection;
-  const label = name + (reference ? " · 近期参考" : "");
+  const {name,data,source} = selection;
+  const label = name + (source === "lbs" ? " · " + (data?.source || "周度") : " · 演示");
   const tabs = '<div class="rank-switch">' +
     button("省内城市","origin","inside","small-btn",state.origin === "inside") +
     button("省外省份","origin","outside","small-btn",state.origin === "outside") + '</div>';
@@ -81,9 +96,10 @@ function arrivalPanel(selection,detail = "",showDistribution = true) {
     data.local + '%</b></span><span>省外 <b>' + (100-data.local).toFixed(1) + '%</b></span>' +
     '<div class="origin-share"><i style="--share:' + data.local + '%"></i></div></div>' : "";
   const title = showDistribution ? "客源地与分布" : "客源地";
+  const period = source === "lbs" ? weekControl("origins",data) : "";
   return panel(title,sourceControl("origins",title,selection),
-    data ? split + tabs + rank(data[state.origin],"%","cyan") + '<p class="section-note num">' +
-      label + ' · ' + dateRange(...data.period) + '</p>' + detail : empty("暂无客源数据"),"rank-panel arrival-panel");
+    period + (data ? split + tabs + rank(data[state.origin],"%","cyan") + '<p class="section-note num">' +
+      label + (source === "ticket" ? ' · ' + dateRange(...data.period) : '') + '</p>' + detail : empty("暂无客源数据")),"rank-panel arrival-panel");
 }
 
 function stayPanel(selection) {
@@ -98,45 +114,54 @@ const distributionColors = {
   "东北":"#34b8a7","华北":"#bd7edb","西北":"#efc27b","省内":"#49dbc2","省外":"#5394ff"
 };
 
-function distributionPanel() {
-  const source = state.sources.distribution;
-  const ticket = source === "ticket";
-  const shares = ticket ?
-    [["西南",61],["华东",10],["华中",8],["华南",7],["东北",6],["华北",4],["西北",3]] :
-    [["省内",referenceProfile.local],["省外",Number((100-referenceProfile.local).toFixed(1))]];
-  const meta = sourceControl("distribution","游客分布",{source,available:["ticket","lbs"]});
+function sharePie(shares,label,colors = Object.values(distributionColors)) {
   const total = shares.reduce((sum,[,percent]) => sum + percent,0);
+  if (!total) return empty("暂无所选周期数据");
   let offset = 0;
-  const segments = shares.map(([region,percent]) => {
+  const segments = shares.map(([,percent],index) => {
     const start = offset / total * 100;
     offset += percent;
-    return distributionColors[region] + " " + start + "% " + (offset / total * 100) + "%";
+    return colors[index] + " " + start + "% " + (offset / total * 100) + "%";
   }).join(",");
-  const legend = shares.map(([region,percent]) =>
-    '<li><span><i style="--key:' + distributionColors[region] + '"></i>' + region +
+  const legend = shares.map(([region,percent],index) =>
+    '<li><span><i style="--key:' + colors[index] + '"></i>' + region +
     '</span><b class="num">' + percent + '%</b></li>').join("");
-  const caption = ticket ? "2026-12-03 · 原屏票务占比" :
-    dateRange(...referenceProfile.period) + " · 百度 LBS 参考";
-  return panel("游客分布",meta,
-    '<div class="distribution"><div class="distribution-pie" aria-hidden="true" style="--segments:' +
-    segments + '"></div><ul class="distribution-legend" aria-label="各区域游客占比">' + legend +
-    '</ul></div><p class="section-note">' + caption + '</p>',"distribution-panel");
+  return '<div class="distribution"><div class="distribution-pie" aria-hidden="true" style="--segments:' +
+    segments + '"></div><ul class="distribution-legend" aria-label="' + label + '">' + legend + '</ul></div>';
 }
 
-const flightTitles = {month:"月度客源飞线",quarter:"季度客源飞线",year:"全年客源飞线"};
+function distributionSourceTabs() {
+  return sourceControl("distribution","游客分布",{source:activeSources().distribution,available:["ticket","lbs"]});
+}
 
-function centerTools(view,grain) {
-  const live = state.mode === "watch";
-  const analytics = state.mode === "stats";
-  const tabs = live ? {heat:"客流热力",flight:"今日客源飞线"} :
-    analytics ? {trend:"累计客流趋势"} : {heat:"客流热力",video:"景区视频",trend:"累计客流趋势"};
-  if (analytics && flightTitles[grain]) tabs.flight = "客源飞线";
+function distributionPanel(report,onMap = false) {
+  const ticket = activeSources().distribution === "ticket";
+  const data = ticket ? ticketDistributionFor(report) : selectedWeek("distribution");
+  const period = ticket ? (onMap ? modulePeriodButton("distribution") : "") : weekControl("distribution",data);
+  const shares = !data ? [] : ticket ? data.shares :
+    [["省内",data.local],["省外",Number((100-data.local).toFixed(1))]];
+  const caption = data && (ticket ? dateRange(...data.period) + " · 票务演示" : "百度 LBS · " + data.source);
+  const chart = sharePie(shares,"各区域游客占比",shares.map(([region]) => distributionColors[region]));
+  const body = period + chart + (caption ? '<p class="section-note">' + caption + '</p>' : '');
+  if (onMap) {
+    return '<section class="flight-map-distribution" aria-labelledby="flight-distribution-title">' +
+      '<h3 id="flight-distribution-title">游客分布</h3>' +
+      body + '</section>';
+  }
+  return panel("游客分布",distributionSourceTabs(),body,"distribution-panel");
+}
+
+const flightTitles = {day:"单日客源飞线",month:"月度客源飞线",quarter:"季度客源飞线",year:"全年客源飞线",range:"区间客源飞线"};
+
+function centerTools(view) {
+  const tabs = state.mode === "watch" ? {heat:"客流热力",flight:"今日客源飞线"} :
+    {heat:"客流热力",video:"景区视频",trend:"累计客流趋势"};
   return '<div class="map-tools center-tools"><div role="group" class="center-tabs" aria-label="中央视图">' +
     Object.entries(tabs).map(([id,label]) => button(label,"center",id,"small-btn",view === id)).join("") + '</div></div>';
 }
 
-function videoPanel(grain) {
-  return '<section class="panel center-video"><div class="panel-head"><h2>景区视频</h2>' + centerTools("video",grain) +
+function videoPanel() {
+  return '<section class="panel center-video"><div class="panel-head"><h2>景区视频</h2>' + centerTools("video") +
     '</div><div class="video-stage"><img src="assets/park.jpg" alt="图 1 原大屏中的黔灵山公园与贵阳市区全景"></div>' +
     '<section class="video-intro"><h3>景区介绍</h3><p>在贵阳城区的西北角，坐落着一处被誉为“黔南第一山”的城市绿洲——黔灵山公园。' +
     '这座占地200公顷的国家AAAA级旅游景区，以三岭五峰的自然奇观为屏，融千年禅意与生态美景于一体，为都市人提供了一处理想的世外桃源。</p></section></section>';
@@ -157,8 +182,9 @@ function dailyLbsSample(date,cutoff) {
     (day.getUTCMonth()*1843 + day.getUTCDate()*2311) % 13600;
 }
 
-function cumulativeTrend(report,start,end,{grain,grouped,onClick,drill = "",zero = false,embedded = false} = {}) {
+function cumulativeTrend(report,start,end,{onClick,zero = false,embedded = false,periodControl = ""} = {}) {
   const oneDay = start === end;
+  const byMonth = periodControl && report.dates.length > 31;
   const ticketTotal = (date) => date <= report.cutoff ? records[date]?.count ?? null : null;
   let labels = report.dates.map(shortDate);
   let ticket = report.dates.map(ticketTotal);
@@ -170,17 +196,13 @@ function cumulativeTrend(report,start,end,{grain,grouped,onClick,drill = "",zero
     lbs = records[start] === dailySample && lbsDay != null ?
       labels.map((_,index) => hourlyLbsSample[index] ?? null) : hourlyCounts(lbsDay == null ? null : {count:lbsDay},start);
     if (zero) ticket = ticket.map((value) => value == null ? null : 0);
-  } else if (grouped) {
-    const months = monthlyTotals(report);
-    const byMonth = new Map();
-    report.dates.forEach((date,index) => {
-      const value = lbs[index];
-      const month = date.slice(0,7);
-      if (value != null) byMonth.set(month,(byMonth.get(month) ?? 0) + value);
-    });
-    labels = months.map(({month}) => Number(month.slice(5)) + "月");
-    ticket = months.map(({value}) => value);
-    lbs = months.map(({month}) => byMonth.get(month) ?? null);
+  } else if (byMonth) {
+    const ticketMonths = monthlyTotals(report.dates,ticket);
+    const lbsMonths = monthlyTotals(report.dates,lbs);
+    labels = ticketMonths.map(({month}) => start.slice(0,4) === end.slice(0,4) ?
+      Number(month.slice(5)) + "月" : month.slice(2));
+    ticket = ticketMonths.map(({value}) => value);
+    lbs = lbsMonths.map(({value}) => value);
   }
   const cumulative = (values) => {
     let total = 0;
@@ -193,9 +215,9 @@ function cumulativeTrend(report,start,end,{grain,grouped,onClick,drill = "",zero
     empty("暂无所选周期的客流趋势");
   const legend = '<div class="chart-legend comparison-legend"><span><i></i>票务闸机 · 累计入园</span>' +
     '<span><i></i>百度 LBS · 累计到访估算</span></div>';
-  return panel("累计客流趋势",embedded ? "" : centerTools("trend",grain),legend + chart +
+  return panel("累计客流趋势",embedded ? periodControl : centerTools("trend"),legend + chart +
     '<div class="chart-caption"><span>' + dateRange(start,end) + ' · ' +
-    (oneDay ? "按小时" : grouped ? "按月" : "按日") + '累计 · 人次 · 演示数据</span>' + drill + '</div>',
+    (oneDay ? "按小时" : byMonth ? "按月" : "按日") + '累计 · 人次 · 演示数据</span></div>',
     embedded ? "cumulative-panel watch-trend" : "report-main cumulative-panel","chart-body");
 }
 
@@ -220,25 +242,23 @@ const todayOriginCoordinates = {
   "四川省":[104.07,30.67],"湖南省":[112.98,28.20],"广东省":[113.27,23.13],"云南省":[102.71,25.04]
 };
 
-function todayFlightOrigins(report) {
-  if (state.scenario === "zero") return [];
+function periodFlightOrigins(report) {
+  if (state.mode === "watch" && state.scenario === "zero") return [];
   const profile = ticketProfileFor(report);
   if (!profile) return [];
-  return [[profile.inside,profile.local,true],[profile.outside,100-profile.local,false]]
-    .flatMap(([origins,groupShare,local]) => origins.map(([name,share]) => {
+  return profile.originCounts.filter(({count})=>count>0).map(({name,count,local}) => {
       const [lon,lat] = todayOriginCoordinates[name];
-      return {name,lon,lat,count:Math.round(profile.size * groupShare * share / 10000),local,hub:name === "贵阳市"};
-    }));
+      return {name,lon,lat,count,local,hub:name === "贵阳市"};
+  });
 }
 
-function flightPanel(report,start,end,grain) {
-  const today = grain === "day";
-  const exactAnnual = grain === "year" && start.startsWith(annualTicketSnapshot.year) && report.cutoff >= ticketSnapshotDate;
-  const periodNumber = Number(start.slice(5,7));
-  const items = today ? todayFlightOrigins(report) : exactAnnual ? [...annualFlightOrigins] : report.total ? annualFlightOrigins.map((item,index) => ({
-    ...item,count:Math.round(report.total * item.count / annualTicketSnapshot.entries * (.72 + ((periodNumber+index*7)%9)*.065))
-  })) : [];
+function flightPanel(report,start,end,grain,distribution = "") {
+  const analytics = state.mode === "stats";
+  const daily = grain === "day";
+  const exactAnnual = grain === "year" && start.startsWith(annualTicketSnapshot.year) && report.cutoff === ticketSnapshotDate;
+  const items = exactAnnual ? [...annualFlightOrigins] : periodFlightOrigins(report);
   const scope = state.flightScope;
+  const mapRegion = scope === "inside" ? "贵州省" : "全国";
   const visible = items.sort((first,second) => second.count-first.count).slice(0,10)
     .map((item,index) => ({...item,rank:index+1}))
     .filter((item) => scope === "all" || item.local === (scope === "inside"));
@@ -252,15 +272,19 @@ function flightPanel(report,start,end,grain) {
     '</span><strong class="num">' + number(count) + '</strong></div>').join("") : '<span>暂无该周期客源</span>';
   const legend = '<span class="flight-legend">' + flightColors.map((color,index) =>
     '<span><i style="--rank-color:' + color + '"></i>第 ' + (index+1) + ' 名</span>').join("") + '</span>';
-  const period = dateRange(start,end) + (today && report.asOf ? ' ' + report.asOf : '');
-  const source = today ? '票务画像 · 演示样本人次' : exactAnnual ? '票务客源 · 原屏约数及补充样例' : '票务客源 · 演示人次';
-  return '<section class="panel flight-panel"><div class="panel-head"><h2>' + (today ? '今日客源飞线' : flightTitles[grain]) + '</h2>' +
-    centerTools("flight",grain) + '</div><div class="flight-stage"><canvas id="flight-canvas" role="img" ' +
-    'data-routes="' + attr(JSON.stringify(visible)) + '" aria-label="全国票务客源前十流向黔灵山公园示意图"></canvas>' +
+  const period = dateRange(start,end) + (daily && report.asOf ? ' ' + report.asOf : '');
+  const source = exactAnnual ? '票务客源 · 原屏约数及补充样例' : '票务画像 · 演示样本人次';
+  const title = state.mode === "watch" ? '今日客源飞线' : flightTitles[grain];
+  return '<section class="panel flight-panel' + (analytics ? ' stats-flight' : '') + '"><div class="panel-head"><h2>' + title + '</h2>' +
+    (analytics ? '<div class="flight-header-tools"><span class="flight-source-label">游客分布</span>' +
+      distributionSourceTabs() + modulePeriodButton("flight") + '</div>' : centerTools("flight")) +
+    '</div><div class="flight-stage"><canvas id="flight-canvas" role="img" ' +
+    'data-scope="' + scope + '" data-routes="' + attr(JSON.stringify(visible)) +
+    '" aria-label="' + mapRegion + '票务客源流向黔灵山公园示意图"></canvas>' +
     '<canvas class="flight-motion" aria-hidden="true"' + (state.flightMotion ? '' : ' hidden') + '></canvas>' +
-    '<div class="flight-sidebar">' + filters + '<div class="flight-rank">' + ranking +
-    '</div></div></div><div class="map-footer"><span>' + period + ' · ' + source + '</span>' + legend +
-    '<span class="flight-footer-tools">全国底图 DataV' +
+    '<div class="flight-sidebar">' + distribution + '<div class="flight-ranking">' + filters + '<div class="flight-rank">' + ranking +
+    '</div></div></div></div><div class="map-footer"><span>' + period + ' · ' + source + '</span>' + legend +
+    '<span class="flight-footer-tools">' + mapRegion + '底图 DataV' +
     (visible.length ? button(state.flightMotion ? "暂停动画" : "播放动画","flight-motion","toggle") : '') +
     '</span></div></section>';
 }
@@ -316,12 +340,22 @@ function drawFlight(canvas) {
   const visible = JSON.parse(canvas.dataset.routes);
   const motionCanvas = canvas.nextElementSibling;
   const sidebar = motionCanvas.nextElementSibling;
-  const areaWidth = width - sidebar.offsetWidth - 16;
-  const scale = Math.min((areaWidth-20)/52,(height-20)/50);
-  const horizontalScale = scale * .82;
-  const left = (areaWidth-63*horizontalScale)/2;
-  const top = (height-50*scale)/2;
-  const project = (lon,lat) => [left+(lon-73)*horizontalScale,top+(54-lat)*scale];
+  const distribution = sidebar.querySelector(".flight-map-distribution");
+  const ranking = sidebar.querySelector(".flight-ranking");
+  const sidebarOverlay = getComputedStyle(sidebar).position === "absolute";
+  const insetLeft = sidebarOverlay && distribution ? distribution.offsetWidth + 16 : 0;
+  const insetRight = sidebarOverlay ? (distribution ? ranking.offsetWidth : sidebar.offsetWidth) + 16 : 0;
+  const areaWidth = width - insetLeft - insetRight;
+  const provincial = canvas.dataset.scope === "inside";
+  const bounds = provincial ?
+    {west:103.60,north:29.23,longitudeSpan:6.01,latitudeSpan:4.62,longitudeRatio:.89,padding:48} :
+    {west:73,north:54,longitudeSpan:63,latitudeSpan:50,longitudeRatio:.82,padding:20};
+  const mapWidth = bounds.longitudeSpan * bounds.longitudeRatio;
+  const scale = Math.min(Math.max(1,areaWidth-bounds.padding)/mapWidth,
+    Math.max(1,height-bounds.padding)/bounds.latitudeSpan);
+  const left = insetLeft + (areaWidth-mapWidth*scale)/2;
+  const top = (height-bounds.latitudeSpan*scale)/2;
+  const project = (lon,lat) => [left+(lon-bounds.west)*scale*bounds.longitudeRatio,top+(bounds.north-lat)*scale];
   const [parkX,parkY] = project(106.63,26.65);
   const background = ctx.createRadialGradient(parkX,parkY,10,parkX,parkY,Math.max(width,height)*.65);
   background.addColorStop(0,"#103a53");
@@ -330,9 +364,10 @@ function drawFlight(canvas) {
   ctx.fillRect(0,0,width,height);
   ctx.lineJoin = "round";
   ctx.lineWidth = .75;
-  for (const province of chinaProvinceRings) {
+  const regions = provincial ? guizhouPrefectureRings : chinaProvinceRings;
+  for (const region of regions) {
     ctx.beginPath();
-    for (const ring of province) {
+    for (const ring of region) {
       ring.forEach(([lon,lat],index) => {
         const [x,y] = project(lon,lat);
         if (index) ctx.lineTo(x,y);
