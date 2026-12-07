@@ -20,14 +20,8 @@ const state = {
   flightMotion:!matchMedia("(prefers-reduced-motion: reduce)").matches,
   mode:"watch", region:"south", heat:true, zoom:1, scenario:"normal",
   calendarDate:beijingClock.format(new Date()).slice(0,10), year:currentYear,
-  preset:null, start:null, end:null, day:null, origin:"inside",booking:"hours",week:null,interestMonth:"2026-08",
-  periods:{}, weeks:{}, statsGrain:"day", statsDates:{},
-  statsPeriods:{day:{},month:{},quarter:{},year:{}}, statsSources:{}
-};
-const statsPresets = {
-  today:["今日","day",0],yesterday:["昨日","day",-1],
-  week:["近 7 天","range",-6],recent:["近 30 天","range",-29],
-  month:["本月","month",0],quarter:["本季","quarter",0],year:["本年","year",0]
+  preset:null, start:null, end:null, day:null, origin:"inside",booking:"hours",
+  statsGrain:"day", statsDates:{}, statsSources:{}
 };
 const moduleNames = {
   entries:"累计入园数",reservations:"预约入园数",hours:"预约时段",lead:"提前预约天数",
@@ -54,6 +48,8 @@ const rows = (items) => items.map(([label,value]) =>
 const badge = (label, color = "") => '<span class="state ' + color + '"><i class="light"></i>' + label + '</span>';
 const empty = (message) => '<div class="empty-state">' + message + '</div>';
 const dateRange = (start,end) => start === end ? start : start + " 至 " + end;
+const dataPeriodLabel = ([start,end],time = "") => state.mode === "watch" ?
+  "更新至 " + end + (time ? " " + time : "") : dateRange(start,end);
 const dateShortRange = ([start,end]) => shortDate(start) + " 至 " + shortDate(end);
 const currentZone = () => zones.find((zone) => zone.id === state.region);
 const cameraPoint = {name:"南大门出口 2", zone:"south"};
@@ -129,8 +125,8 @@ function watchPage() {
   const observation = observed.filter((value) => value != null).at(-1);
   const zero = state.scenario === "zero";
   const first = '<div class="metric-grid has-observation">' +
-    entryMetric(zero ? 0 : watch.entries,"票务闸机 · " + watch.time,"ticket") +
-    reservationMetric(watch.reservations,"票务系统 · " + watch.time,"ticket") + capacityStrip() +
+    entryMetric(zero ? 0 : watch.entries,"票务闸机 · 更新 " + watch.time,"ticket") +
+    reservationMetric(watch.reservations,"票务系统 · 更新 " + watch.time,"ticket") + capacityStrip() +
     observationStrip(observation,observedTime) + "</div>";
   const date = state.calendarDate;
   const report = reportFor(date,date,date);
@@ -143,34 +139,31 @@ function watchPage() {
 function dashboardColumns(metrics,main,lower,primary,report,start,end) {
   return '<div class="left">' + metrics + bookingPanel("hours",true,report) + bookingPanel("lead",true,report) +
     '</div><div class="center">' + main + lower + '</div><div class="right">' + primary +
-    arrivalPanel(selectedProfile(report,start,end,"origins"),"",false) + distributionPanel(report) + '</div>';
+    arrivalPanel(selectedProfile(report,start,end,"origins"),"",false,report.asOf) + distributionPanel(report) + '</div>';
 }
 
 function statsPage() {
-  const {start,end,grain} = modulePeriod("flight");
-  const distribution = distributionPanel(moduleReport("distribution"),true);
-  const main = flightPanel(reportFor(start,end,state.calendarDate),start,end,grain,distribution);
-  const trendPeriod = modulePeriod("trend");
-  const trend = cumulativeTrend(reportFor(trendPeriod.start,trendPeriod.end,state.calendarDate),
-    trendPeriod.start,trendPeriod.end,{embedded:true,periodControl:modulePeriodButton("trend")});
-  const lower = '<div class="lower">' + trend + agePanel(moduleReport("age")) + '</div>';
-  const metrics = '<div class="metric-grid stats-metric-grid">' +
-    statsMetric("entries") + statsMetric("reservations") + capacityStrip() + '</div>';
+  const {start,end,grain} = statsPeriod();
+  const report = reportFor(start,end,end);
+  const distribution = distributionPanel(report,true);
+  const main = flightPanel(report,start,end,grain,distribution);
+  const trend = cumulativeTrend(report,start,end,{embedded:true,grain});
+  const lower = '<div class="lower">' + trend + agePanel(report,start,end) + '</div>';
+  const metrics = '<div class="metric-grid">' +
+    statsMetric("entries",report) + statsMetric("reservations",report) + capacityStrip() + '</div>';
   return '<div class="left">' + metrics +
-    bookingPanel("hours",true,moduleReport("hours"),modulePeriodButton("hours")) +
-    bookingPanel("lead",true,moduleReport("lead"),modulePeriodButton("lead")) +
+    bookingPanel("hours",true,report) +
+    bookingPanel("lead",true,report) +
     '</div><div class="center">' + main + lower + '</div><div class="right">' +
-    statsProfilePanel("sex") + statsProfilePanel("stay") + '</div>';
+    statsProfilePanel("sex",report) + statsProfilePanel("stay",report) + '</div>';
 }
 
-function statsMetric(key) {
-  const report = moduleReport(key);
+function statsMetric(key,report) {
   const entry = key === "entries";
   const available = entry ? report.available : report.reservationDays;
   const value = available.length ? entry ? report.total : report.reservations : null;
   const renderMetric = entry ? entryMetric : reservationMetric;
-  return '<div class="stats-metric-control">' + renderMetric(value,"票务 · " + available.length + " 天样例","stats-" + key) +
-    modulePeriodButton(key) + '</div>';
+  return renderMetric(value,"票务 · " + available.length + " 天样例","stats-" + key);
 }
 
 function reportCutoff() {
@@ -185,19 +178,18 @@ function currentPeriod() {
 function agePanel(report,start,end) {
   const ageSelection = selectedProfile(report,start,end,"age");
   const {name,data} = ageSelection;
-  const dates = data ? dateRange(...data.period) : "";
+  const dates = data ? dataPeriodLabel(data.period,ageSelection.source === "ticket" ? report.asOf : "") : "";
   const chart = data ?
     chartMarkup(data.age.map(([label]) => label),[{name:"占比",values:data.age.map(([,value]) => value),type:"bar",color:"cyan"}],
       {max:Math.max(40,Math.ceil(Math.max(...data.age.map(([,value])=>value))/10)*10),percent:true,values:true,label:name + "游客年龄结构"}) +
     '<div class="chart-caption profile-caption"><span>' + dates + ' · 演示</span><span>' + data.sex + '</span></div>' :
       empty("该来源暂无所选时段画像");
-  return panel("游客年龄结构",sourceControl("age","游客年龄结构",ageSelection),
-    (state.mode === "stats" ? modulePeriodButton("age") : "") + chart,"","chart-body");
+  return panel("游客年龄结构",sourceControl("age","游客年龄结构",ageSelection),chart,"","chart-body");
 }
 
-function statsProfilePanel(key) {
+function statsProfilePanel(key,report) {
   const title = moduleNames[key];
-  const selection = selectedProfile(moduleReport(key),null,null,key);
+  const selection = selectedProfile(report,null,null,key);
   const data = selection.data;
   const stay = key === "stay";
   const shares = stay ? data?.stay : data?.sexShares;
@@ -205,14 +197,15 @@ function statsProfilePanel(key) {
     (stay ? rank(shares,"%","mint",100) : sharePie(shares,title)) +
     '<div class="chart-caption profile-caption"><span>' + dateRange(...data.period) + ' · 演示</span></div>' :
     empty("该来源暂无所选时段数据");
-  return panel(title,sourceControl(key,title,selection),modulePeriodButton(key) + chart,
+  return panel(title,sourceControl(key,title,selection),chart,
     stay ? "distribution-panel profile-bars" : "distribution-panel profile-pie");
 }
 
 function profileDialog() {
-  const {start,end} = modulePeriod("profile");
-  const data = lbsProfileFor(reportFor(start,end,state.calendarDate));
-  const selected = modulePeriodButton("profile") + '<p>所选周期 ' + dateRange(start,end) + ' · 百度 LBS 画像演示</p>';
+  const {start,end} = state.mode === "stats" ? statsPeriod() : statsRange("day",state.calendarDate);
+  const data = lbsProfileFor(reportFor(start,end,end));
+  const selected = '<p>' + (state.mode === "watch" ? "" : "所选周期 ") +
+    dataPeriodLabel([start,end]) + ' · 百度 LBS 画像演示</p>';
   if (!data) {
     openDialog("游客画像分析 · 百度 LBS",selected + empty("暂无所选周期的日级画像"),true);
     return;
@@ -228,15 +221,15 @@ function profileDialog() {
 }
 
 function interestsDialog() {
-  const month = state.interestMonth;
-  const filter = '<label class="interest-filter">独立统计月份 <input type="month" id="interest-month" class="dialog-select" value="' +
-    attr(month) + '" max="' + state.calendarDate.slice(0,7) + '"></label>';
-  const content = month !== "2026-08" ? empty("所选月份暂无兴趣偏好样例") :
+  const month = "2026-08";
+  const {start,end} = state.mode === "stats" ? statsPeriod() : {start:month + "-01",end:state.calendarDate};
+  const hasSnapshot = start.slice(0,7) <= month && end.slice(0,7) >= month;
+  const content = !hasSnapshot ? empty("所选周期暂无月度兴趣偏好样例") :
     '<p>更新至 2026 年 8 月 · 数据来自百度 LBS 偏好标签</p>' +
     sourceFigure("interest-web-cuisine","旅游网站与菜系","八月旅游网站与菜系偏好") +
     sourceFigure("interest-food","休闲小食、菜品与口味","八月休闲小食、菜品及口味偏好") +
     sourceFigure("interest-travel","出行、景点类型、旅游方式与餐饮消费","八月旅游行为及消费偏好");
-  openDialog("月度兴趣偏好 · 百度 LBS",filter + content,true);
+  openDialog("月度兴趣偏好 · 百度 LBS",content,true);
 }
 
 function sourceFigure(file,caption,description) {
@@ -330,6 +323,12 @@ function statsDate(grain) {
   return state.statsDates[grain] ?? addDay(state.calendarDate,grain === "day" ? -1 : 0);
 }
 
+function statsPeriod() {
+  const grain = state.statsGrain;
+  const {start,end} = statsRange(grain,statsDate(grain));
+  return {grain,start,end:end > state.calendarDate ? state.calendarDate : end};
+}
+
 function renderStatsPeriods() {
   const grain = state.statsGrain;
   const date = statsDate(grain);
@@ -370,7 +369,6 @@ function selectStatsDate(id,value) {
     const month = id === "stats-month" ? Number(value) : Number(value) * 3 - 2;
     next = monthDate(date.slice(0,4),month);
   }
-  if (statsRange(grain,next).start !== statsRange(grain,date).start) state.statsPeriods[grain] = {};
   state.statsDates[grain] = next;
 }
 
@@ -397,9 +395,7 @@ function update() {
   const status = document.querySelector("#status-control");
   status.classList.toggle("warning",state.scenario !== "normal");
   status.textContent = state.scenario === "normal" ? "数据状态 · 样例可用" : "数据状态 · " + disposition[state.scenario];
-  if (localFocus && oldFocus.dataset.week) {
-    dashboard.querySelector('[data-week="' + oldFocus.dataset.week + '"]')?.focus({preventScroll:true});
-  } else if (localFocus && oldFocus.dataset.action) {
+  if (localFocus && oldFocus.dataset.action) {
     const restore = screen.querySelector('[data-action="' + oldFocus.dataset.action + '"][data-value="' + oldFocus.dataset.value + '"]');
     restore?.focus({preventScroll:true});
   } else if (localFocus && oldFocus.id) {
@@ -414,76 +410,9 @@ function setDates(preset,start,end) {
   state.end = end;
   state.day = null;
 }
-function moduleSelections() {
-  return state.mode === "stats" ? state.statsPeriods[state.statsGrain] : state.periods;
-}
-
 function activeSources() {
   if (state.mode !== "stats") return state.sources;
   return state.statsSources[state.statsGrain] ??= {...initialSources};
-}
-
-function modulePeriod(key) {
-  const selection = moduleSelections()[key];
-  if (!selection && state.mode === "stats") {
-    const grain = state.statsGrain;
-    const {start,end} = statsRange(grain,statsDate(grain));
-    return {grain,start,end:end > state.calendarDate ? state.calendarDate : end};
-  }
-  if (!selection) return {grain:"day",start:state.calendarDate,end:state.calendarDate};
-  const preset = statsPresets[selection.preset];
-  if (!preset) return {...selection,end:selection.end > state.calendarDate ? state.calendarDate : selection.end};
-  const [,grain,offset] = preset;
-  const date = addDay(state.calendarDate,offset);
-  const period = grain === "range" ? {start:date,end:state.calendarDate} : statsRange(grain,date);
-  return {grain,start:period.start,end:period.end > state.calendarDate ? state.calendarDate : period.end};
-}
-
-function moduleReport(key) {
-  const {start,end} = modulePeriod(key);
-  return reportFor(start,end,state.calendarDate);
-}
-
-function modulePeriodButton(key) {
-  const {start,end} = modulePeriod(key);
-  const range = dateRange(start,end);
-  const compact = start !== end && start.slice(0,4) === end.slice(0,4) &&
-    (key === "entries" || key === "reservations");
-  return '<button type="button" class="module-period-button" data-action="module-period" data-value="' + key +
-    '" aria-haspopup="dialog" aria-label="' + moduleNames[key] + '时间筛选" title="' + range + '">' +
-    '<span class="period-icon" aria-hidden="true"></span><span>' +
-    (compact ? dateRange(shortDate(start),shortDate(end)) : range) + '</span><span aria-hidden="true">⌄</span></button>';
-}
-
-function showModulePeriod(key) {
-  const {start,end} = modulePeriod(key);
-  const selection = moduleSelections()[key];
-  const inherited = state.mode === "stats";
-  const presets = Object.entries(statsPresets).map(([id,[label]]) =>
-    button(label,"module-preset",key + ":" + id,"small-btn",selection?.preset === id ||
-      (!inherited && !selection && id === "today"))).join("");
-  const follow = inherited ? button("使用页签周期","module-follow",key,"small-btn",!selection) : "";
-  const holidays = Object.keys(holidayCalendar).reverse().flatMap(year=>holidaysFor(year).filter(holiday=>holiday.start)
-    .map(holiday=>'<option value="' + year + ':' + holiday.id + '"' +
-      (holiday.start > state.calendarDate ? " disabled" : "") + '>' + year + ' 年 · ' + holiday.label + '</option>')).join("");
-  openDialog(moduleNames[key] + " · 时间筛选",
-    '<div class="module-presets" role="group" aria-label="时间预设">' + follow + presets + '</div>' +
-    '<label class="module-holiday">节假日 <select class="dialog-select" data-module-holiday="' + key +
-    '" aria-label="节假日预设"><option value="">选择节假日</option>' + holidays + '</select></label>' +
-    '<form class="date-form" data-module-range="' + key + '"><label>开始日期 <input type="date" name="start" value="' +
-    start + '" max="' + state.calendarDate + '" required></label><label>结束日期 <input type="date" name="end" value="' +
-    end + '" max="' + state.calendarDate + '" required></label><p class="form-message" role="status"></p>' +
-    '<div><button class="small-btn" type="submit">应用自定义区间</button></div></form>');
-}
-
-function applyModulePeriod(key,selection) {
-  const periods = moduleSelections();
-  if (selection) periods[key] = selection;
-  else delete periods[key];
-  dialog.close();
-  update();
-  if (key === "profile") profileDialog();
-  document.querySelector('[data-action="module-period"][data-value="' + key + '"]')?.focus({preventScroll:true});
 }
 
 function setYear(year) {
@@ -515,8 +444,8 @@ function detail(key) {
     case "stats-entries":
     case "stats-reservations": {
       const module = key === "stats-entries" ? "entries" : "reservations";
-      const {start,end} = modulePeriod(module);
-      const report = moduleReport(module);
+      const {start,end} = statsPeriod();
+      const report = reportFor(start,end,end);
       const recordsForMetric = module === "entries" ? report.available : report.reservationDays;
       openDialog(moduleNames[module] + " · 明细",'<p>' + dateRange(start,end) + ' · 票务演示</p>' +
         (recordsForMetric.length ? table(["日期",moduleNames[module] + "（人次）"],recordsForMetric.map(date =>
@@ -602,19 +531,6 @@ function chooseCustom() {
     '" required></label><p class="form-message" role="status"></p><div><button class="small-btn" type="submit">应用日期</button></div></form>');
 }
 document.addEventListener("submit",(event) => {
-  const key = event.target.dataset.moduleRange;
-  if (key) {
-    event.preventDefault();
-    const values = new FormData(event.target);
-    const start = values.get("start");
-    const end = values.get("end");
-    if (!start || !end || start > end || end > state.calendarDate || end > addDay(start,365)) {
-      event.target.querySelector(".form-message").textContent = "请选择有效日期，区间最长 366 天。";
-      return;
-    }
-    applyModulePeriod(key,{start,end,grain:start === end ? "day" : "range"});
-    return;
-  }
   if (event.target.id !== "custom-range") return;
   event.preventDefault();
   const form = new FormData(event.target);
@@ -630,32 +546,8 @@ document.addEventListener("submit",(event) => {
   update();
 });
 document.addEventListener("change",(event) => {
-  const {week,moduleHoliday} = event.target.dataset;
-  if (moduleHoliday) {
-    const [year,holidayId] = event.target.value.split(":");
-    const holiday = year && holidaysFor(year).find(item=>item.id === holidayId);
-    if (holiday?.start && holiday.start <= state.calendarDate) {
-      applyModulePeriod(moduleHoliday,{start:holiday.start,end:holiday.end,grain:"range"});
-    }
-    return;
-  }
-  if (week) {
-    const start = event.target.value;
-    if (!weeklyProfiles(state.calendarDate).some(item => item.period[0] === start)) return;
-    if (state.mode === "stats") state.weeks[week] = start;
-    else state.week = start;
-    update();
-    return;
-  }
   const {id,value} = event.target;
-  if (id === "interest-month") {
-    if (!/^\d{4}-\d{2}$/.test(value) || !event.target.validity.valid) return;
-    state.interestMonth = value;
-    update();
-    interestsDialog();
-    document.querySelector("#interest-month")?.focus({preventScroll:true});
-    return;
-  } else if (id === "report-year") {
+  if (id === "report-year") {
     setYear(value);
   } else if (["stats-date","stats-year","stats-month","stats-quarter"].includes(id)) {
     if (!value || !event.target.validity.valid) return;
@@ -678,19 +570,11 @@ document.addEventListener("click",(event) => {
     case "stats-grain": state.statsGrain = value; break;
     case "stats-current":
       delete state.statsDates[value];
-      state.statsPeriods[value] = {};
       break;
     case "source": {
       const [key,source] = value.split(":");
       activeSources()[key] = source;
       break;
-    }
-    case "module-period": showModulePeriod(value); return;
-    case "module-follow": applyModulePeriod(value,null); return;
-    case "module-preset": {
-      const [key,preset] = value.split(":");
-      applyModulePeriod(key,{preset});
-      return;
     }
     case "holiday": {
       if (value === "today") {

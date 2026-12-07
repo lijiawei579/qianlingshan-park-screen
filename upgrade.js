@@ -11,7 +11,7 @@ function sourceControl(key,name,selection) {
 
 function selectedProfile(report,start,end,key) {
   const weekly = key === "origins";
-  const lbs = weekly ? selectedWeek("origins") : lbsProfileFor(report);
+  const lbs = weekly ? selectedWeek(report.cutoff) : lbsProfileFor(report);
   const ticket = key === "stay" ? null : ticketProfileFor(report);
   const available = key === "stay" ? ["lbs"] : ["ticket","lbs"];
   const selected = activeSources()[key];
@@ -23,20 +23,8 @@ function selectedProfile(report,start,end,key) {
   };
 }
 
-function selectedWeek(key) {
-  const weeks = weeklyProfiles(state.calendarDate);
-  const selection = state.mode === "stats" ? state.weeks[key] : state.week;
-  return weeks.find(week=>week.period[0]===selection) || weeks[0] || null;
-}
-
-function weekControl(key,week) {
-  if (!week) return "";
-  const label = key === "origins" ? "客源地" : "游客分布";
-  return '<label class="week-control" title="仅可选择完整统计周（周一至周日）"><span>统计周</span>' +
-    '<select class="week-select report-daily-select" data-week="' + key + '" aria-label="' + label + '统计周（周一至周日）">' +
-    weeklyProfiles(state.calendarDate).map(item=>'<option value="' + item.period[0] + '"' +
-      (item.period[0]===week.period[0]?' selected':'') + '>' + dateRange(...item.period) + '</option>').join("") +
-    '</select></label>';
+function selectedWeek(cutoff) {
+  return weeklyProfiles(state.calendarDate).find(week=>week.period[1] <= cutoff) ?? null;
 }
 
 function entryMetric(value,note,detailKey) {
@@ -50,7 +38,7 @@ function reservationMetric(value,note,detailKey) {
 function observationStrip(value,time) {
   return '<div class="observation-strip"><div><span>实时在园人数</span><strong class="num">' +
     number(value) + (value == null ? '' : '<small>人</small>') + '</strong></div><small>' +
-    lbsNote + (time ? ' · ' + time : '') + '</small></div>';
+    lbsNote + (time ? ' · 更新 ' + time : '') + '</small></div>';
 }
 
 function predictionContent(observed,forecast,observedTime) {
@@ -86,7 +74,7 @@ function forecastPanel(observed,forecast,observedTime) {
   return panel("后续预测高峰",meta,content,"peak-panel",trend ? "chart-body" : "forecast-values");
 }
 
-function arrivalPanel(selection,detail = "",showDistribution = true) {
+function arrivalPanel(selection,detail = "",showDistribution = true,asOf = "") {
   const {name,data,source} = selection;
   const label = name + (source === "lbs" ? " · " + (data?.source || "周度") : " · 演示");
   const tabs = '<div class="rank-switch">' +
@@ -96,10 +84,10 @@ function arrivalPanel(selection,detail = "",showDistribution = true) {
     data.local + '%</b></span><span>省外 <b>' + (100-data.local).toFixed(1) + '%</b></span>' +
     '<div class="origin-share"><i style="--share:' + data.local + '%"></i></div></div>' : "";
   const title = showDistribution ? "客源地与分布" : "客源地";
-  const period = source === "lbs" ? weekControl("origins",data) : "";
+  const updated = data ? dataPeriodLabel(data.period,source === "ticket" ? asOf : "") : "";
   return panel(title,sourceControl("origins",title,selection),
-    period + (data ? split + tabs + rank(data[state.origin],"%","cyan") + '<p class="section-note num">' +
-      label + (source === "ticket" ? ' · ' + dateRange(...data.period) : '') + '</p>' + detail : empty("暂无客源数据")),"rank-panel arrival-panel");
+    data ? split + tabs + rank(data[state.origin],"%","cyan") + '<p class="section-note num">' +
+      label + ' · ' + updated + '</p>' + detail : empty("暂无客源数据"),"rank-panel arrival-panel");
 }
 
 function stayPanel(selection) {
@@ -136,13 +124,13 @@ function distributionSourceTabs() {
 
 function distributionPanel(report,onMap = false) {
   const ticket = activeSources().distribution === "ticket";
-  const data = ticket ? ticketDistributionFor(report) : selectedWeek("distribution");
-  const period = ticket ? (onMap ? modulePeriodButton("distribution") : "") : weekControl("distribution",data);
+  const data = ticket ? ticketDistributionFor(report) : selectedWeek(report.cutoff);
   const shares = !data ? [] : ticket ? data.shares :
     [["省内",data.local],["省外",Number((100-data.local).toFixed(1))]];
-  const caption = data && (ticket ? dateRange(...data.period) + " · 票务演示" : "百度 LBS · " + data.source);
+  const caption = data && (ticket ? dataPeriodLabel(data.period,report.asOf) + " · 票务演示" :
+    (state.mode === "watch" ? dataPeriodLabel(data.period) : "统计周 " + dateRange(...data.period)) + " · " + data.source);
   const chart = sharePie(shares,"各区域游客占比",shares.map(([region]) => distributionColors[region]));
-  const body = period + chart + (caption ? '<p class="section-note">' + caption + '</p>' : '');
+  const body = chart + (caption ? '<p class="section-note">' + caption + '</p>' : '');
   if (onMap) {
     return '<section class="flight-map-distribution" aria-labelledby="flight-distribution-title">' +
       '<h3 id="flight-distribution-title">游客分布</h3>' +
@@ -182,9 +170,9 @@ function dailyLbsSample(date,cutoff) {
     (day.getUTCMonth()*1843 + day.getUTCDate()*2311) % 13600;
 }
 
-function cumulativeTrend(report,start,end,{onClick,zero = false,embedded = false,periodControl = ""} = {}) {
-  const oneDay = start === end;
-  const byMonth = periodControl && report.dates.length > 31;
+function cumulativeTrend(report,start,end,{onClick,zero = false,embedded = false,grain} = {}) {
+  const oneDay = grain ? grain === "day" : start === end;
+  const byMonth = grain === "quarter" || grain === "year";
   const ticketTotal = (date) => date <= report.cutoff ? records[date]?.count ?? null : null;
   let labels = report.dates.map(shortDate);
   let ticket = report.dates.map(ticketTotal);
@@ -215,8 +203,8 @@ function cumulativeTrend(report,start,end,{onClick,zero = false,embedded = false
     empty("暂无所选周期的客流趋势");
   const legend = '<div class="chart-legend comparison-legend"><span><i></i>票务闸机 · 累计入园</span>' +
     '<span><i></i>百度 LBS · 累计到访估算</span></div>';
-  return panel("累计客流趋势",embedded ? periodControl : centerTools("trend"),legend + chart +
-    '<div class="chart-caption"><span>' + dateRange(start,end) + ' · ' +
+  return panel("累计客流趋势",embedded ? "" : centerTools("trend"),legend + chart +
+    '<div class="chart-caption"><span>' + dataPeriodLabel([start,end],report.asOf) + ' · ' +
     (oneDay ? "按小时" : byMonth ? "按月" : "按日") + '累计 · 人次 · 演示数据</span></div>',
     embedded ? "cumulative-panel watch-trend" : "report-main cumulative-panel","chart-body");
 }
@@ -272,12 +260,12 @@ function flightPanel(report,start,end,grain,distribution = "") {
     '</span><strong class="num">' + number(count) + '</strong></div>').join("") : '<span>暂无该周期客源</span>';
   const legend = '<span class="flight-legend">' + flightColors.map((color,index) =>
     '<span><i style="--rank-color:' + color + '"></i>第 ' + (index+1) + ' 名</span>').join("") + '</span>';
-  const period = dateRange(start,end) + (daily && report.asOf ? ' ' + report.asOf : '');
+  const period = dataPeriodLabel([start,end],daily ? report.asOf : "");
   const source = exactAnnual ? '票务客源 · 原屏约数及补充样例' : '票务画像 · 演示样本人次';
   const title = state.mode === "watch" ? '今日客源飞线' : flightTitles[grain];
   return '<section class="panel flight-panel' + (analytics ? ' stats-flight' : '') + '"><div class="panel-head"><h2>' + title + '</h2>' +
     (analytics ? '<div class="flight-header-tools"><span class="flight-source-label">游客分布</span>' +
-      distributionSourceTabs() + modulePeriodButton("flight") + '</div>' : centerTools("flight")) +
+      distributionSourceTabs() + '</div>' : centerTools("flight")) +
     '</div><div class="flight-stage"><canvas id="flight-canvas" role="img" ' +
     'data-scope="' + scope + '" data-routes="' + attr(JSON.stringify(visible)) +
     '" aria-label="' + mapRegion + '票务客源流向黔灵山公园示意图"></canvas>' +

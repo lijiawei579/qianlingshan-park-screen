@@ -4,21 +4,11 @@
 .source-tab[aria-pressed="true"] { background: #174b65; color: #defaff; box-shadow: inset 0 -2px #56ddec; }
 .source-tab:hover, .source-tab:focus-visible { background: #1a516b; color: #defaff; }
 .dashboard[data-mode="watch"] .left { grid-template-rows: 173px repeat(2,minmax(0,1fr)); }
-.dashboard[data-mode="stats"] .left { grid-template-rows: 145px repeat(2,minmax(0,1fr)); }
+.dashboard[data-mode="stats"] .left { grid-template-rows: 119px repeat(2,minmax(0,1fr)); }
 .dashboard[data-mode="watch"] .right { grid-template-rows: minmax(0,1.16fr) minmax(0,1fr) minmax(0,1fr); }
 .dashboard[data-mode="stats"] .right { grid-template-rows: repeat(2,minmax(0,1fr)); }
 .modes button[hidden] { display: none; }
-.stats-metric-grid { grid-template-rows: minmax(114px,1fr) 25px; }
-.stats-metric-control { min-width: 0; display: grid; grid-template-rows: minmax(0,1fr) auto; gap: 3px; }
-.module-period-button { display: inline-flex; align-items: center; align-self: flex-start; justify-self: start; gap: 6px; max-width: 100%; min-height: 24px; padding: 2px 6px; color: #c5e9f7; border-color: #2b5872; background: #0b263f; font-size: 11px; text-align: left; }
-.module-period-button span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.module-period-button span:last-child { margin-left: auto; color: var(--cyan); }
-.period-icon { flex: 0 0 10px; width: 10px; height: 9px; border: 1px solid #6dacc8; border-top-width: 2px; border-radius: 1px; }
-.stats-metric-control .module-period-button { width: 100%; }
-.module-presets { display: flex; flex-wrap: wrap; gap: 7px; }
-.module-holiday { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .flight-header-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
-.flight-header-tools .module-period-button { align-self: center; margin-left: 7px; }
 .flight-source-label { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .metric-grid.has-observation { grid-template-rows: minmax(88px,1fr) 25px 48px; }
 .observation-strip { grid-column: 1/-1; padding: 3px 9px; border: 1px solid #28516a; background: #0c243a; color: #b2cce0; font-size: 12px; }
@@ -70,20 +60,15 @@
 .arrival-panel .panel-body, .stay-panel .panel-body { display: flex; flex-direction: column; gap: 7px; }
 .arrival-panel .rank-switch { margin-bottom: 0; }
 .arrival-panel .rank-list { gap: 6px; }
-.week-control { display: grid; gap: 3px; min-width: 0; color: var(--muted); font-size: 11px; }
-.week-select { width: 100%; min-width: 0; max-width: none; font-size: 11px; min-height: 23px; }
 .profile-caption { flex-wrap: wrap; gap: 3px 9px; }
 .booking-period { padding-top: 0; font-size: 11px; }
 .profile-group h3 { color: #c4f3ff; margin: 8px 0; font-size: 17px; }
 .profile-group .panel-body { padding: 10px 13px; }
 .profile-group .rank-row { grid-template-columns: minmax(100px,auto) minmax(20px,1fr) 56px; }
 .profile-group .rank-list { gap: 8px; }
-.interest-filter { display: flex; gap: 10px; align-items: center; }
 .arrival-panel .section-note, .stay-panel .section-note { padding-top: 1px; font-size: 10px; }
 .dashboard[data-mode="watch"] .arrival-panel .panel-body { padding-block: 7px; gap: 4px; }
 .dashboard[data-mode="watch"] .arrival-panel .rank-list { gap: 4px; }
-.dashboard[data-mode="watch"] .week-control { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
-.dashboard[data-mode="watch"] .week-select { width: auto; max-width: 100%; min-height: 20px; padding: 1px 4px; }
 .dashboard[data-mode="watch"] .distribution-panel .panel-body { padding-block: 7px; }
 .dashboard[data-mode="watch"] .distribution-pie { width: min(100%,114px); }
 .report-right { grid-template-rows: minmax(0,.9fr) minmax(0,1.1fr); }
@@ -122,7 +107,6 @@
 .flight-footer-tools { display: flex; align-items: center; gap: 7px; }
 .flight-footer-tools .small-btn { min-height: 20px; padding: 0 4px; font-size: 10px; }
 @media (max-width:720px) and (orientation:portrait) {
-  .dashboard .stats-metric-grid { min-height: 145px; }
   .dashboard .watch-trend { min-height: 240px; }
   .dashboard[data-mode="stats"] .lower { grid-row: 3; }
   .camera-pin .camera-label { font-size: 10px; }
@@ -134,7 +118,6 @@
   .stats-flight .flight-stage { flex: none; }
   .stats-flight .panel-head { height: auto; min-height: 46px; flex-wrap: wrap; padding-block: 6px; }
   .stats-flight .flight-header-tools { flex-wrap: wrap; justify-content: flex-start; }
-  .stats-flight .flight-header-tools .module-period-button { margin-left: 0; }
   .stats-flight .flight-stage canvas { height: 255px; }
   .stats-flight .flight-sidebar { position: relative; inset: auto; margin: 6px; gap: 6px; }
   .stats-flight .flight-ranking, .flight-map-distribution { width: calc(50% - 3px); padding-inline: 6px; }
